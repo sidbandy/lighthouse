@@ -63,7 +63,7 @@ stands. M3 done. M10.1 done. Everything else stands as written.
 | M1 | Turn it on for real | A | 2d | **M1.1/M1.2 done; M1.3 blocked on the operator** |
 | M2 | Freshness, coverage, alerts | A | 5d | **M2.1, M2.3, M2.4 (fetch half) done**; M2.5–M2.7 open |
 | M3 | Commit and wire Part 6 | A | 2d | **done** |
-| M4 | Part 3, Company Intelligence | B | 15–20d | eleven downstream features |
+| M4 | Part 3, Company Intelligence | B | 15–20d | **M4.1 partly done** (historical half needs another cycle of data); M4.2+ open |
 | M5 | Track and Network completions | A/B | 5d | |
 | M6 | Study completions | B | 6d | |
 | M7 | Practice, the cheap three plus TMAY | B | 5d | |
@@ -362,6 +362,42 @@ already in your database.
   Summer postings in the first week of July." In the briefing as "three of your target
   companies have historically opened by now and have not"
 - This closes the unbuilt half of differentiator #2, which you currently only half claim
+
+**Partly done, 6 Sep 2026 — and the historical half is not buildable yet.** The
+premise here was wrong, and measuring it was most of the work.
+
+A per-company median open date needs a company watched across cycles. Measured
+on the live table: of 1,420 observed company-and-season pairs, **1,407 have been
+seen for exactly one cycle** and three for three or more. The posting table
+starts 24 July 2026. So "Jane Street has historically opened Summer postings in
+the first week of July" is not computable for essentially any company, and no
+amount of code changes that — it needs another cycle to pass.
+
+`companies/timing.py` implements it anyway and **refuses**, reporting what it
+has seen and saying plainly that one date is not a pattern (and withholding a
+median below three observations, since two dates have no middle). It starts
+answering on its own once the data exists.
+
+Three attempts at an opening date were tried and rejected before accepting
+there isn't one. `min(posted_at)` is moved three years by a single stale row —
+16 of Summer 2027's 1,564 postings predate 2026, and Optiver's earliest is an
+"Expressions of Interest" evergreen listing from October 2025. A fixed weekly
+threshold "opens" the same cycle in December 2025 on a tail of seven stale
+rows. Scaling the threshold to the cycle's own peak still picks a local spike:
+Summer 2027 trickles from January, stays flat for months, then ramps in late
+July, so the answer flips on noise.
+
+**What is answerable from one season is the question actually being asked in
+September: am I late.** That shipped — market volume, the busiest week so far,
+and a two-fortnight comparison ("still rising — 639 in the last fortnight
+against 308 before it"), plus per-target status. The briefing now carries
+"Targets with nothing posted for Summer 2027", which is the half of
+differentiator #2 a posting list structurally cannot show: a company that has
+not opened is invisible among postings.
+
+Also fixed on the way: `timestamptz::date` casts in the *session* timezone, so
+every date this module reported was a day early on a server set to
+America/Chicago. Dates are read in UTC now, with a regression test.
 
 ## M4.2 `scheduled_items` and the deadline calendar (spec §4.4)
 

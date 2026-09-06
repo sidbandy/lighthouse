@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .briefing.router import router as briefing_router
+from .companies.router import router as companies_router
 from .core.router import router as corpus_router
 from .discover.router import router as discover_router
 from .ingest.router import router as ingest_router
@@ -46,6 +47,7 @@ app.include_router(study_router)
 app.include_router(practice_router)
 app.include_router(track_router)
 app.include_router(briefing_router)
+app.include_router(companies_router)
 
 
 @app.get("/health", tags=["meta"])

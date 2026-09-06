@@ -24,6 +24,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy.orm import Session
 
 from ..core import corpus as corpus_service
+from ..core.models import Season
 from ..network import cadence
 from ..network import contacts as contacts_service
 from ..study import attempts as study_attempts
@@ -87,9 +88,13 @@ class WeeklyBrief:
                 "in Lighthouse yet for it to tell you otherwise."
             )
         late = sum(1 for s in self.sections for i in s.items if i.is_late)
+        thing = "thing" if self.total_items == 1 else "things"
         if late:
-            return f"{self.total_items} things this week, {late} already past their date."
-        return f"{self.total_items} things this week."
+            return (
+                f"{self.total_items} {thing} this week, {late} already past "
+                f"{'its' if late == 1 else 'their'} date."
+            )
+        return f"{self.total_items} {thing} this week."
 
 
 def _operator_id() -> uuid.UUID:
@@ -225,7 +230,15 @@ def build(
         )
     )
 
-    # 5. Over-relied-on projects, when there are enough stories to tell.
+    # 5. Target companies that have not opened for the cycle yet. A company
+    #    with no posting is invisible in a list of postings, which is exactly
+    #    why it needs a line of its own -- this is the half of differentiator
+    #    #2 that a posting list cannot show you.
+    silent_targets = _targets_not_open(session, uid, today)
+    if silent_targets is not None:
+        brief.sections.append(silent_targets)
+
+    # 6. Over-relied-on projects, when there are enough stories to tell.
     if coverage.reliance:
         brief.sections.append(
             BriefSection(
@@ -253,6 +266,55 @@ def build(
     brief.baseline_note = baselines.note()
     return brief
 
+
+def _targets_not_open(session: Session, uid: uuid.UUID, today: date) -> BriefSection | None:
+    """Targets with nothing posted yet for the soonest applyable cycle.
+
+    Returns None when there are no targets at all: onboarding already asks for
+    them, and an empty section here would be a second nag for the same thing.
+
+    No claim is made about *when* a company usually opens. Lighthouse has
+    watched almost every company for exactly one cycle, so there is no
+    "historically" yet -- see `companies.timing` for the measurement and the
+    refusal.
+    """
+    from ..companies import cycle_opening, target_timing
+    from ..ingest.seasons import applyable_cycles
+
+    cycles = applyable_cycles(today)
+    if not cycles:
+        return None
+    # The main internship cycle if it is open, else whatever is soonest.
+    cycle = next((c for c in cycles if c.season is Season.SUMMER), cycles[0])
+
+    rows = target_timing(
+        session, season=cycle.season, term_year=cycle.year, user_id=uid, today=today
+    )
+    if not rows:
+        return None
+
+    waiting = [r for r in rows if not r.has_opened]
+    market = cycle_opening(session, season=cycle.season, term_year=cycle.year)
+
+    return BriefSection(
+        key="targets_waiting",
+        title=f"Targets with nothing posted for {cycle.label}",
+        items=[
+            BriefItem(
+                kind="target_waiting",
+                title=r.company_name,
+                detail=(
+                    f"No {cycle.label} posting seen yet. Across the market, "
+                    f"{market.trend(today)}."
+                ),
+                link="/discover",
+            )
+            for r in waiting
+        ],
+        empty_note=(
+            f"All {len(rows)} of your targets have posted for {cycle.label}."
+        ),
+    )
 
 @dataclass(slots=True)
 class Triage:

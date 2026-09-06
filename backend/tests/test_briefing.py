@@ -159,7 +159,7 @@ class TestStaleApplications:
 
         brief = weekly.build(session, today=TODAY, user_id=user_id)
 
-        assert "already past their date" in brief.headline()
+        assert "already past its date" in brief.headline()
 
 
 class TestBaselineNote:
@@ -224,3 +224,79 @@ class TestTriage:
         bands = [t.band for t in weekly.triage(session, today=TODAY, user_id=user_id)]
 
         assert bands == ["deep", "standard", "light"]
+
+
+class TestHeadlineGrammar:
+    @pytest.mark.parametrize(
+        ("items", "late", "expected"),
+        [
+            (1, 0, "1 thing this week."),
+            (2, 0, "2 things this week."),
+            (1, 1, "1 thing this week, 1 already past its date."),
+            (3, 2, "3 things this week, 2 already past their date."),
+        ],
+    )
+    def test_counts_read_as_english(self, items, late, expected):
+        """"1 things this week" appeared the first time the briefing had
+        exactly one item in it, which is the common case for a new operator."""
+        brief = weekly.WeeklyBrief(generated_for=TODAY)
+        brief.sections.append(
+            weekly.BriefSection(
+                key="x",
+                title="x",
+                items=[
+                    weekly.BriefItem(
+                        kind="k", title="t", detail="d", link="/", is_late=i < late
+                    )
+                    for i in range(items)
+                ],
+            )
+        )
+
+        assert brief.headline() == expected
+
+
+class TestTargetsWaiting:
+    def test_a_target_with_nothing_posted_gets_a_line(self, session, user_id):
+        """The half of differentiator #2 a posting list cannot show: a company
+        that has not opened is invisible among postings."""
+        from lighthouse.core.models import Company, OperatorTarget
+
+        slug = uuid4().hex[:12]
+        company = Company(name=f"Silent {slug}", canonical_name=f"silent {slug}")
+        session.add(company)
+        session.flush()
+        session.add(OperatorTarget(user_id=user_id, company_id=company.id))
+        session.flush()
+
+        brief = weekly.build(session, today=TODAY, user_id=user_id)
+        section = _section(brief, "targets_waiting")
+
+        assert section.count == 1
+        assert section.items[0].title == f"Silent {slug}"
+        assert "No Summer" in section.items[0].detail
+
+    def test_no_targets_means_no_section(self, session, user_id):
+        """Onboarding already asks for targets. A second nag here would be the
+        same request twice."""
+        brief = weekly.build(session, today=TODAY, user_id=user_id)
+
+        assert "targets_waiting" not in {s.key for s in brief.sections}
+
+    def test_no_historical_claim_is_made(self, session, user_id):
+        """Lighthouse has watched almost every company for exactly one cycle,
+        so there is no "usually opens by now" to state."""
+        from lighthouse.core.models import Company, OperatorTarget
+
+        slug = uuid4().hex[:12]
+        company = Company(name=f"Silent {slug}", canonical_name=f"silent {slug}")
+        session.add(company)
+        session.flush()
+        session.add(OperatorTarget(user_id=user_id, company_id=company.id))
+        session.flush()
+
+        brief = weekly.build(session, today=TODAY, user_id=user_id)
+        detail = _section(brief, "targets_waiting").items[0].detail.lower()
+
+        for phrase in ("historically", "usually", "typically", "normally"):
+            assert phrase not in detail
