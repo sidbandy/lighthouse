@@ -109,6 +109,21 @@ class EmploymentType(enum.StrEnum):
     OTHER = "other"
 
 
+class ScheduleStatus(enum.StrEnum):
+    """What the operator has done about a scheduled item.
+
+    Only ever set by the operator. "Missed" is deliberately absent: it is
+    derived from the window closing without completion, so it becomes true on
+    its own at the right moment. A stored `missed` would need a job to write it
+    and would read as correct while it was stale -- and this is the one table
+    whose failure mode is a missed interview.
+    """
+
+    PENDING = "pending"      # a window is known; nothing booked in it yet
+    SCHEDULED = "scheduled"  # booked for a specific time
+    COMPLETED = "completed"
+
+
 # ``term_rule`` and ``fact_type`` are stored as plain strings rather than native
 # enums: both are expected to gain members (new resolution rules, new fact
 # kinds), and a string column avoids an ALTER TYPE migration each time.
@@ -293,6 +308,69 @@ class SourceHealth(Base):
     is_quarantined: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
 
+class ScheduledItem(Base):
+    """A dated commitment on an application: an OA window, an interview, a deadline.
+
+    The one table in the product whose failure mode is a missed interview, so
+    two things are deliberate.
+
+    **Everything is stored in UTC, and the zone the employer stated is kept
+    beside it.** "2pm Thursday" is not a time until you know whose 2pm. Storing
+    the operator's local time would silently rewrite the appointment the first
+    time they travelled or the first time a company said Eastern and meant it;
+    keeping the stated zone means the conversion can be *shown* rather than
+    assumed, which is what the spec asks for and is far cheaper here than as a
+    retrofit.
+
+    **A window, not a point.** An online assessment is usually "complete this
+    between Monday and Friday", and an interview is a point inside a window.
+    ``window_opens`` may be null (nothing stops you starting now);
+    ``window_closes`` is the deadline and is the field everything else keys on.
+    """
+
+    __tablename__ = "scheduled_items"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID] = _operator_fk()
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("applications.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+
+    # Free text rather than the Stage enum: "OA", "Recruiter screen", "Final
+    # round, panel of 3" are what companies actually call these, and forcing
+    # them into five stages would lose the detail the operator needs on the day.
+    stage_name: Mapped[str] = mapped_column(Text, nullable=False)
+    note: Mapped[str | None] = mapped_column(Text)
+
+    window_opens: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    window_closes: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    duration_min: Mapped[int | None] = mapped_column(Integer)
+
+    # The zone the *employer* stated, as an IANA name. Null means they never
+    # said, which is different from "the operator's zone" and is displayed as
+    # the unknown it is.
+    stated_timezone: Mapped[str | None] = mapped_column(String(64))
+
+    status: Mapped[ScheduleStatus] = mapped_column(
+        Enum(ScheduleStatus, name="schedule_status"),
+        default=ScheduleStatus.PENDING,
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    application: Mapped[Application] = relationship()
+
+    __table_args__ = (
+        Index("ix_scheduled_items_user_window", "user_id", "window_closes"),
+    )
+
+
 class IngestRun(Base):
     """One ingest run, from the moment it starts.
 
@@ -369,6 +447,9 @@ class OperatorProfile(Base):
     sponsorship: Mapped[str] = mapped_column(String(30), default="us_authorized", nullable=False)
     weekly_study_hours: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
     target_cycles: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False)
+    # An IANA zone, e.g. "America/Chicago". Everything is stored UTC; this is
+    # what UTC is rendered *into*, and what "today" means for day counts.
+    timezone: Mapped[str | None] = mapped_column(String(64))
 
     # --- Who the operator is academically -------------------------------
     # Lighthouse is for students and new grads, so the profile is described in

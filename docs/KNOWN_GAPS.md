@@ -115,15 +115,21 @@ when the cost is paid.
 
 ## Track: applications
 
-### Silence is measured in server-local days — `cosmetic`
+### Silence is still measured in UTC days — `cosmetic`
 
-`days_silent` compares `datetime.now(UTC).date()` against the event date. Near
-midnight, or for an operator far from UTC, the count can be off by one.
+Half of this is now closed. `operator_profiles.timezone` exists, is settable
+from the setup panel (the browser offers its own zone), is validated on save,
+and the deadline calendar renders every time in it — with the employer's stated
+zone shown beside it, never assumed.
 
-**Fix:** take the operator's timezone from `OperatorProfile` (the table exists;
-the column does not) and compute the reference date in it. Not worth doing until
-the deadline calendar in Company Intelligence needs real timezone handling
-anyway — do both together.
+`days_silent` still takes `datetime.now(UTC).date()` as its default reference,
+so near midnight the board's count can be off by one for an operator far from
+UTC. Both sides of the subtraction are UTC so it is internally consistent, just
+not the operator's day.
+
+**Fix:** the ingredients are there — `track.schedule.local_today(zone)` and
+`operator_zone(session)`. It is a matter of passing the operator's today from
+each caller (board, funnel, briefing) rather than letting the default apply.
 
 ---
 

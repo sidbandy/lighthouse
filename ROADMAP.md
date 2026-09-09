@@ -63,7 +63,7 @@ stands. M3 done. M10.1 done. Everything else stands as written.
 | M1 | Turn it on for real | A | 2d | **M1.1/M1.2 done; M1.3 blocked on the operator** |
 | M2 | Freshness, coverage, alerts | A | 5d | **M2.1, M2.3, M2.4 (fetch half) done**; M2.5–M2.7 open |
 | M3 | Commit and wire Part 6 | A | 2d | **done** |
-| M4 | Part 3, Company Intelligence | B | 15–20d | **M4.1 partly done** (historical half needs another cycle of data); M4.2+ open |
+| M4 | Part 3, Company Intelligence | B | 15–20d | **M4.1 partly done** (historical half needs another cycle of data), **M4.2 done**; M4.3+ open |
 | M5 | Track and Network completions | A/B | 5d | |
 | M6 | Study completions | B | 6d | |
 | M7 | Practice, the cheap three plus TMAY | B | 5d | |
@@ -425,6 +425,38 @@ scheduled_items
 - Auto-generate expected stages from `company_processes` once M4.4 exists. Until then
   allow manual entry, because a manually entered OA window is still better than none and
   you may have one open this month
+
+**Done, 9 Sep 2026.** `scheduled_items` plus `operator_profiles.timezone`, migration
+`d5f2a71c3e88` (round-tripped up and down before anything was built on it).
+
+Everything is stored UTC and the employer's stated zone is kept beside it, so the
+conversion is shown rather than assumed: *"Fri 11 Sep, 17:00 America/Chicago —
+stated as 18:00 America/New_York"*. A null stated zone reads as "no zone was
+stated", never as the operator's — assuming that is how an interview gets missed
+by an hour.
+
+**"Missed" is derived, never stored.** A window that closes without being completed
+is missed at that moment, not when some job next runs. A stored flag would need a
+writer and would read as correct while stale, and this is the one table whose
+failure mode is a missed interview. The status enum has `PENDING`/`SCHEDULED`/
+`COMPLETED` only.
+
+Reminders escalate rather than repeat (72h → 24h → 2h): saying the same thing three
+times trains you to ignore the first two. The briefing leads with a "Dated
+commitments" section, missed items first, because everything else on that page can
+slip a day and a closing window cannot. ICS export is hand-written — a dozen lines,
+no dependency, UTC instants so the reading device renders them in its own zone.
+
+The timezone reached the database before it reached the form, which would have left
+the column permanently null and every deadline reading in UTC. It is now settable in
+the setup panel, with the browser's own zone offered as a button, validated on save
+(a bad zone is a 422, not a shrug at render time).
+
+Still open here: escalating *notifications* — the bands are computed and surfaced in
+the briefing, but nothing pushes them. Google Calendar sync remains optional and
+unbuilt, as scheduled.
+
+Reminders and the day-of kit (M9) both read this table.
 
 ## M4.3 H1B / LCA disclosure ingestion
 

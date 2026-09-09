@@ -292,3 +292,44 @@ class TestOnboardingPayload:
         assert after.constraints_set is True
         assert after.constraints.target_cycles == ["Summer 2027"]
         assert after.suggested_constraints is None
+
+
+class TestTimezone:
+    """The zone every stored UTC time is rendered into, and what "today" means
+    for every day count. It reached the database before it reached the form,
+    which would have left the column permanently null and the deadline calendar
+    permanently in UTC."""
+
+    def test_it_round_trips(self, session, user_id):
+        save_constraints(
+            session, OperatorConstraints(timezone="America/Chicago"), user_id=user_id
+        )
+
+        assert load_constraints(session, user_id=user_id).timezone == "America/Chicago"
+
+    def test_an_unknown_zone_is_refused_on_the_way_in(self, session, user_id):
+        """Rejected at save rather than shrugged off at render: an interview
+        shown in the wrong zone is the failure the calendar exists to prevent."""
+        with pytest.raises(ValueError, match="unknown timezone"):
+            save_constraints(
+                session, OperatorConstraints(timezone="Mars/Olympus_Mons"), user_id=user_id
+            )
+
+    def test_blank_is_stored_as_absent(self, session, user_id):
+        save_constraints(session, OperatorConstraints(timezone="   "), user_id=user_id)
+
+        assert load_constraints(session, user_id=user_id).timezone is None
+
+    def test_absent_falls_back_to_utc_rather_than_the_server(self, session, user_id):
+        from lighthouse.track import schedule
+
+        save_constraints(session, OperatorConstraints(), user_id=user_id)
+
+        assert str(schedule.operator_zone(session, user_id=user_id)) == "UTC"
+
+    def test_a_saved_zone_reaches_the_calendar(self, session, user_id):
+        from lighthouse.track import schedule
+
+        save_constraints(session, OperatorConstraints(timezone="Asia/Tokyo"), user_id=user_id)
+
+        assert str(schedule.operator_zone(session, user_id=user_id)) == "Asia/Tokyo"

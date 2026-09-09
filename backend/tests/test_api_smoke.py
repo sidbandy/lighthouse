@@ -67,6 +67,8 @@ class TestReads:
             "/api/briefing/triage",
             "/api/companies/cycle-timing?season=summer&term_year=2027",
             "/api/companies/target-timing?season=summer&term_year=2027",
+            "/api/schedule",
+            "/api/schedule.ics",
         ],
     )
     def test_it_answers(self, client, path):

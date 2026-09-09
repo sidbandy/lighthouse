@@ -438,6 +438,7 @@ def put_constraints(
                 sponsorship=payload.sponsorship,
                 weekly_study_hours=payload.weekly_study_hours,
                 target_cycles=payload.target_cycles,
+                timezone=payload.timezone,
             ),
         )
     except ValueError as exc:

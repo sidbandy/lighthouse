@@ -41,6 +41,10 @@ class OperatorConstraints:
     sponsorship: str = "us_authorized"
     weekly_study_hours: int = 10
     target_cycles: list[str] = field(default_factory=list)
+    # IANA zone, e.g. "America/Chicago". Everything is stored UTC; this is what
+    # UTC is rendered into, and what "today" means for every day count. Null
+    # falls back to UTC, which is honest but is a day out for most of the day.
+    timezone: str | None = None
 
 
 @dataclass(slots=True)
@@ -201,6 +205,7 @@ def load_constraints(
         sponsorship=profile.sponsorship,
         weekly_study_hours=profile.weekly_study_hours,
         target_cycles=list(profile.target_cycles or []),
+        timezone=profile.timezone,
     )
 
 
@@ -275,6 +280,21 @@ def save_constraints(
         )
     if constraints.weekly_study_hours < 0:
         raise ValueError("weekly_study_hours cannot be negative")
+    zone_name = (constraints.timezone or "").strip()
+    if zone_name:
+        # Validated on the way in rather than shrugged off at render time: an
+        # interview shown in the wrong zone is the failure the whole deadline
+        # calendar exists to prevent. Stripped first, so whitespace reads as
+        # "not set" rather than as a broken zone.
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        try:
+            ZoneInfo(zone_name)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(
+                f"unknown timezone {zone_name!r}; expected an IANA name "
+                "such as 'America/Chicago'"
+            ) from exc
 
     uid = user_id or _operator_id()
     profile = session.scalar(select(OperatorProfile).where(OperatorProfile.user_id == uid))
@@ -289,6 +309,7 @@ def save_constraints(
     profile.sponsorship = constraints.sponsorship
     profile.weekly_study_hours = constraints.weekly_study_hours
     profile.target_cycles = [c.strip() for c in constraints.target_cycles if c.strip()]
+    profile.timezone = zone_name or None
     session.flush()
     return profile
 

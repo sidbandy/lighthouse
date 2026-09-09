@@ -396,6 +396,9 @@ export interface Constraints {
   sponsorship: SponsorshipStance;
   weekly_study_hours: number;
   target_cycles: string[];
+  /** IANA zone. Times are stored UTC and rendered into this; null falls back to
+   *  UTC, which is a day out for part of every day. */
+  timezone: string | null;
 }
 
 export interface TargetCompany {

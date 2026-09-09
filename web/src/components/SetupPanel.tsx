@@ -17,6 +17,30 @@ import type {
 // from memory. Marking a target says nothing about how hard the company is to
 // get into: selectivity is shown beside it and is never changed by wanting it.
 
+// A short list for the datalist; the field accepts any IANA name and the
+// server rejects one it does not recognise rather than storing it.
+const COMMON_ZONES = [
+  "America/New_York",
+  "America/Chicago",
+  "America/Denver",
+  "America/Los_Angeles",
+  "Europe/London",
+  "Europe/Amsterdam",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "UTC",
+];
+
+// What the browser already knows. Wrapped because a locked-down browser can
+// throw here, and a settings form must not fail to render over a convenience.
+function browserZone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
 const SELECTIVITY_LABEL: Record<number, string> = {
   4: "highly selective",
   3: "very competitive",
@@ -192,6 +216,7 @@ function ConstraintsForm({
         sponsorship: "us_authorized",
         weekly_study_hours: 10,
         target_cycles: [],
+        timezone: null,
       },
   );
   const [locationText, setLocationText] = useState(
@@ -201,6 +226,7 @@ function ConstraintsForm({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [cycles, setCycles] = useState<CycleCount[] | null>(null);
+  const [detectedZone] = useState(browserZone);
 
   // The same still-applyable cycles Discover filters by, with their live
   // posting counts, so the choice is made against real supply.
@@ -281,6 +307,42 @@ function ConstraintsForm({
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Interview times are stored UTC and rendered into this. Without it
+          every deadline reads in UTC, which is a day out for part of every
+          day — and this is the one place a wrong number means a missed
+          interview. The browser already knows the answer, so it is offered
+          rather than typed. */}
+      <div>
+        <span className="text-2xs text-navy-500">Your timezone</span>
+        <div className="flex items-center gap-2 mt-1">
+          <input
+            value={draft.timezone ?? ""}
+            onChange={(e) => setDraft({ ...draft, timezone: e.target.value || null })}
+            placeholder="UTC"
+            list="lh-timezones"
+            className="field text-xs flex-1"
+          />
+          {detectedZone && detectedZone !== draft.timezone && (
+            <button
+              onClick={() => setDraft({ ...draft, timezone: detectedZone })}
+              className="btn-toggle text-2xs shrink-0"
+            >
+              Use {detectedZone}
+            </button>
+          )}
+        </div>
+        <datalist id="lh-timezones">
+          {(detectedZone ? [detectedZone, ...COMMON_ZONES] : COMMON_ZONES).map((z) => (
+            <option key={z} value={z} />
+          ))}
+        </datalist>
+        <span className="text-2xs text-navy-400">
+          {draft.timezone
+            ? "Deadlines are shown in this zone, with the employer's stated zone beside them."
+            : "Not set — deadlines will read in UTC."}
+        </span>
       </div>
 
       {/* Cycles were previously saved as an empty list for every operator with

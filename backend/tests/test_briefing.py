@@ -125,7 +125,13 @@ class TestSectionOrder:
     def test_sections_are_in_the_order_they_should_be_worked(self, session, user_id):
         brief = weekly.build(session, today=TODAY, user_id=user_id)
 
-        assert [s.key for s in brief.sections] == ["outreach", "stale", "study", "stories"]
+        assert [s.key for s in brief.sections] == [
+            "deadlines",
+            "outreach",
+            "stale",
+            "study",
+            "stories",
+        ]
 
 
 class TestStaleApplications:

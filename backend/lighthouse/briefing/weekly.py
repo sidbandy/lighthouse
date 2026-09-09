@@ -138,7 +138,11 @@ def build(
         )
     )
 
-    # 2. Applications that have gone quiet. A dated fact, not a probability.
+    # 2. Dated commitments. First, because everything else on this page can
+    #    slip a day without cost and a closing window cannot.
+    brief.sections.insert(0, _deadlines(session, uid, today))
+
+    # 3. Applications that have gone quiet. A dated fact, not a probability.
     board = track.board(session, user_id=uid)
     stale = [
         (state, posting)
@@ -266,6 +270,41 @@ def build(
     brief.baseline_note = baselines.note()
     return brief
 
+
+def _deadlines(session: Session, uid: uuid.UUID, today: date) -> BriefSection:
+    """Windows closing, and windows that closed unmet.
+
+    Sorted by urgency rather than by date so a missed interview leads, and
+    every line carries both zones -- the operator checks these against an email
+    that says "2pm Eastern", and a local time on its own is the conversion
+    being assumed rather than shown.
+    """
+    from ..track import schedule as schedule_service
+
+    flagged = schedule_service.needs_attention(session, user_id=uid)
+    everything = schedule_service.upcoming(session, user_id=uid)
+
+    return BriefSection(
+        key="deadlines",
+        title="Dated commitments",
+        items=[
+            BriefItem(
+                kind="deadline",
+                title=f"{v.stage_name} · {v.company_name}",
+                detail=v.statement(),
+                link="/applications",
+                due_on=v.closes.local.date(),
+                is_late=v.is_missed,
+            )
+            for v in flagged
+        ],
+        empty_note=(
+            f"Nothing closing soon. {len(everything)} further ahead."
+            if everything
+            else "Nothing dated yet. Add an OA window or an interview from the board "
+            "and it appears here — this is the one thing Lighthouse cannot infer for you."
+        ),
+    )
 
 def _targets_not_open(session: Session, uid: uuid.UUID, today: date) -> BriefSection | None:
     """Targets with nothing posted yet for the soonest applyable cycle.

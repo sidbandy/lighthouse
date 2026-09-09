@@ -168,6 +168,13 @@ class ConstraintsIn(BaseModel):
     sponsorship: str = "us_authorized"
     weekly_study_hours: int = Field(default=10, ge=0, le=168)
     target_cycles: list[str] = Field(default_factory=list)
+    timezone: str | None = Field(
+        default=None,
+        description=(
+            "IANA zone, e.g. America/Chicago. Times are stored UTC and rendered into "
+            "this; null falls back to UTC, which is a day out for part of every day."
+        ),
+    )
 
 
 class ConstraintsOut(ConstraintsIn):

@@ -260,3 +260,58 @@ class LogEventIn(BaseModel):
         "date when back-filling, because every wait-time figure depends on it.",
     )
     note: str = ""
+
+
+class RenderedTimeOut(BaseModel):
+    """One instant, said in both zones so the conversion is shown not assumed."""
+
+    utc: datetime
+    local: datetime
+    local_zone: str
+    stated: datetime | None = None
+    stated_zone: str | None = Field(
+        default=None,
+        description="The zone the employer stated. Null means they never said, which is "
+        "not the same as the operator's zone.",
+    )
+    differs: bool = Field(description="Whether the two zones disagree about the wall clock.")
+    statement: str
+
+
+class ScheduledItemOut(BaseModel):
+    id: UUID
+    application_id: UUID
+    stage_name: str
+    note: str | None = None
+    posting_title: str
+    company_name: str
+    status: str = Field(description="PENDING | SCHEDULED | COMPLETED, as the operator set it.")
+    duration_min: int | None = None
+    closes: RenderedTimeOut
+    opens: RenderedTimeOut | None = None
+    hours_remaining: float
+    is_missed: bool = Field(
+        description="Derived from the clock, never stored: true the moment a window closes "
+        "without being completed."
+    )
+    urgency: str = Field(description="done | missed | now | today | soon | upcoming")
+    statement: str
+
+
+class ScheduledItemIn(BaseModel):
+    application_id: UUID
+    stage_name: str = Field(min_length=1, max_length=200)
+    window_closes: datetime = Field(description="The deadline. Stored UTC.")
+    window_opens: datetime | None = None
+    stated_timezone: str | None = Field(
+        default=None,
+        description="IANA zone the employer stated, e.g. America/New_York. Leave null if "
+        "they did not say; it will be reported as unstated rather than assumed.",
+    )
+    duration_min: int | None = Field(default=None, ge=1, le=1440)
+    note: str | None = None
+    status: str = "PENDING"
+
+
+class ScheduledStatusIn(BaseModel):
+    status: str = Field(description="PENDING | SCHEDULED | COMPLETED")

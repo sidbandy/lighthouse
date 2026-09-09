@@ -11,15 +11,16 @@ import os
 import tempfile
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from ..core import events as event_log
 from ..core.corpus import corpus_documents
 from ..core.db import get_session
-from ..core.models import Application, Posting
+from ..core.models import Application, Posting, ScheduleStatus
 from ..discover.match import build_index
-from . import applications, ats_check, funnel, resumes, tailor
+from . import applications, ats_check, funnel, resumes, schedule, tailor
 from .schemas import (
     ApplicationOut,
     ApplicationPatchIn,
@@ -31,9 +32,13 @@ from .schemas import (
     HardRequirementOut,
     LogEventIn,
     ParsePreviewOut,
+    RenderedTimeOut,
     RequirementOut,
     ResumeVersionIn,
     ResumeVersionOut,
+    ScheduledItemIn,
+    ScheduledItemOut,
+    ScheduledStatusIn,
     StageCountOut,
     StageEntryOut,
     TailorReportOut,
@@ -414,3 +419,139 @@ def untrack(application_id: UUID, session: Session = Depends(get_session)) -> No
     event_log.discard(session, entity_type=applications.ENTITY, entity_id=application.id)
     session.delete(application)
     session.commit()
+
+
+# --------------------------------------------------------------------------
+# The deadline calendar
+# --------------------------------------------------------------------------
+
+
+def _time_out(rendered) -> RenderedTimeOut | None:
+    if rendered is None:
+        return None
+    return RenderedTimeOut(
+        utc=rendered.utc,
+        local=rendered.local,
+        local_zone=rendered.local_zone,
+        stated=rendered.stated,
+        stated_zone=rendered.stated_zone,
+        differs=rendered.differs,
+        statement=rendered.statement(),
+    )
+
+
+def _scheduled_out(view) -> ScheduledItemOut:
+    return ScheduledItemOut(
+        id=view.item_id,
+        application_id=view.application_id,
+        stage_name=view.stage_name,
+        note=view.note,
+        posting_title=view.posting_title,
+        company_name=view.company_name,
+        status=view.status.value,
+        duration_min=view.duration_min,
+        closes=_time_out(view.closes),
+        opens=_time_out(view.opens),
+        hours_remaining=round(view.hours_remaining, 2),
+        is_missed=view.is_missed,
+        urgency=view.urgency(),
+        statement=view.statement(),
+    )
+
+
+def _parse_status(raw: str) -> ScheduleStatus:
+    try:
+        return ScheduleStatus[raw.upper()]
+    except KeyError:
+        raise HTTPException(
+            status_code=422,
+            detail=f"unknown status {raw!r}; expected one of "
+            f"{[s.name for s in ScheduleStatus]}",
+        ) from None
+
+
+@router.get("/schedule", response_model=list[ScheduledItemOut])
+def list_schedule(
+    session: Session = Depends(get_session),
+    horizon_days: int | None = Query(default=None, ge=1, le=400),
+    include_done: bool = Query(default=False),
+) -> list[ScheduledItemOut]:
+    """Everything dated, soonest deadline first.
+
+    Missed items are included on purpose. An interview whose window closed
+    without being completed is the most important thing this endpoint can
+    report, and hiding it once it is too late to attend would be hiding it
+    exactly when it matters.
+    """
+    return [
+        _scheduled_out(v)
+        for v in schedule.upcoming(
+            session, horizon_days=horizon_days, include_done=include_done
+        )
+    ]
+
+
+@router.post("/schedule", response_model=ScheduledItemOut, status_code=201)
+def add_scheduled_item(
+    payload: ScheduledItemIn, session: Session = Depends(get_session)
+) -> ScheduledItemOut:
+    """Add a dated commitment. Manual entry until company processes exist."""
+    if session.get(Application, payload.application_id) is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+    try:
+        item = schedule.create(
+            session,
+            application_id=payload.application_id,
+            stage_name=payload.stage_name,
+            window_closes=payload.window_closes,
+            window_opens=payload.window_opens,
+            stated_timezone=payload.stated_timezone,
+            duration_min=payload.duration_min,
+            note=payload.note,
+            status=_parse_status(payload.status),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    session.commit()
+
+    posting = session.get(Posting, item.application.posting_id)
+    zone = schedule.operator_zone(session)
+    return _scheduled_out(schedule.to_view(item, local=zone, posting=posting))
+
+
+@router.patch("/schedule/{item_id}", response_model=ScheduledItemOut)
+def update_scheduled_status(
+    item_id: UUID, payload: ScheduledStatusIn, session: Session = Depends(get_session)
+) -> ScheduledItemOut:
+    item = schedule.set_status(session, item_id, _parse_status(payload.status))
+    if item is None:
+        raise HTTPException(status_code=404, detail="Scheduled item not found")
+    session.commit()
+
+    posting = session.get(Posting, item.application.posting_id)
+    zone = schedule.operator_zone(session)
+    return _scheduled_out(schedule.to_view(item, local=zone, posting=posting))
+
+
+@router.delete("/schedule/{item_id}", status_code=204)
+def delete_scheduled_item(item_id: UUID, session: Session = Depends(get_session)) -> None:
+    if not schedule.delete(session, item_id):
+        raise HTTPException(status_code=404, detail="Scheduled item not found")
+    session.commit()
+
+
+@router.get("/schedule.ics")
+def schedule_ics(session: Session = Depends(get_session)) -> Response:
+    """The calendar as an ICS file, for whatever the operator already uses.
+
+    Times go out as UTC instants, so the operator's own calendar renders them
+    in the zone of the device reading it. The employer's stated zone is
+    repeated in the description rather than used as the event zone, because it
+    is a fact about the appointment rather than about the reader.
+    """
+    views = schedule.upcoming(session, include_done=True)
+    return Response(
+        content=schedule.to_ics(views),
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="lighthouse.ics"'},
+    )
