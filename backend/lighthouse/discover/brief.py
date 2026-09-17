@@ -153,7 +153,52 @@ _ARRANGEMENT: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(r"\b(fully remote|100% remote|remote[- ]first|work from home)\b", re.I),
     ),
     ("Hybrid", re.compile(r"\bhybrid\b", re.I)),
-    ("On-site", re.compile(r"\b(on-?site|in-?office|in person)\b", re.I)),
+    # Bare "in person" is gone: on real postings it was a duty ("support
+    # technicians remotely or in person"), not a working pattern. It still counts
+    # when it describes the role or ties itself to an office: "an in-person role",
+    # "the program runs in person ... in our Chicago and New York offices".
+    (
+        "On-site",
+        re.compile(
+            r"\b(on-?site|in-?office|in-person (?:role|position|internship|program)"
+            r"|in[- ]person\b[^.;]{0,60}\boffices?)\b",
+            re.I,
+        ),
+    ),
+)
+
+# Spans that mention an arrangement without stating this job's. Removed from a
+# sentence before it is tested, rather than discarding the sentence, so "this
+# role is hybrid; onsite gym available" still reads as hybrid.
+#
+# The first matching sentence decides the whole posting, so one stray phrase was
+# enough. Found on real postings: "Fully remote work is not available" labelled
+# Fully remote; "hybrid-cloud high-performance compute" and "virtual and hybrid
+# platforms" labelled Hybrid; the EEO line "whether they are working on-site, in
+# a hybrid model, or fully remotely" labelled whatever it matched first; "Onsite
+# Gym & Workout Classes" and "Go onsite and meet with customer analysts"
+# labelled On-site.
+_ARRANGEMENT_NOISE = re.compile(
+    # negated: "Fully remote work is not available", "no remote option"
+    r"\b(?:fully remote|remote|hybrid|on-?site)\b[^.;]{0,30}?\b(?:is|are)\s+not\s+"
+    r"(?:available|offered|an option|possible|supported)"
+    r"|\b(?:no|not|never)\s+(?:fully\s+)?(?:remote|hybrid|on-?site)\b[\w -]{0,20}"
+    # a statement about everyone, not this role
+    r"|\bwhether\s+(?:they|you)(?:\s+are|'re)?\s+working\b[^.;]*"
+    # amenities
+    r"|\b(?:on-?site|in-?office)\s+(?:gym|caf[eé]|cafeteria|dining|meals?|chefs?|childcare|"
+    r"parking|fitness|health|clinic|massage|amenities|perks?|workout)\b"
+    # an in-person *event*, not the working pattern: "may be asked to attend an
+    # in-person interview within one of the Cloudflare Offices"
+    r"|\bin[- ]person\s+(?:interviews?|final\s+rounds?|onboarding|orientation|events?|"
+    r"meetings?|assessments?|superdays?)\b[^.;]*"
+    r"|\battend\s+(?:an?\s+)?in[- ]person\b[^.;]*"
+    # travel to someone else's site
+    r"|\b(?:go|travel(?:l?ing)?|visits?)\s+on-?site\b|\bon-?site\s+(?:at|with)\s+(?:customers?|clients?)"
+    # hybrid as a technology or event format
+    r"|\bhybrid[- ](?:cloud|platforms?|events?|vehicles?|apps?|infrastructure)\b"
+    r"|\bvirtual\s+and\s+hybrid\b",
+    re.I,
 )
 
 _DAYS_IN_OFFICE_RE = re.compile(
@@ -323,11 +368,12 @@ def extract_arrangement(sentences: list[str]) -> Fact | None:
     Ordered most-specific first: a posting saying "hybrid, 3 days on-site"
     matches both "hybrid" and "on-site", and hybrid is the truer answer.
     """
+    cleaned = [(_ARRANGEMENT_NOISE.sub(" ", sentence), sentence) for sentence in sentences]
     for label, pattern in _ARRANGEMENT:
-        for sentence in sentences:
-            if not pattern.search(sentence):
+        for text, sentence in cleaned:
+            if not pattern.search(text):
                 continue
-            days = _DAYS_IN_OFFICE_RE.search(sentence)
+            days = _DAYS_IN_OFFICE_RE.search(text)
             value = label
             if days:
                 value += f" · {' '.join(days.group(0).split())}"

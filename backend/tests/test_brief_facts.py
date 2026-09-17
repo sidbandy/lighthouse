@@ -171,3 +171,63 @@ class TestProcessStepsNameTheInterview:
     )
     def test_real_rounds_are_still_found(self, sentence, label):
         assert label in self._steps(sentence)
+
+
+class TestWorkingPatternIsThisRoles:
+    """The first matching sentence decides a posting's working pattern, so one
+    stray phrase was enough to mislabel it. Every sentence here is from a real
+    posting in the table on 17 Sep 2026."""
+
+    def _pattern(self, *sentences):
+        from lighthouse.discover.brief import extract_arrangement
+
+        fact = extract_arrangement(list(sentences))
+        return fact.value.split(" · ")[0] if fact else None
+
+    @pytest.mark.parametrize(
+        "sentence",
+        [
+            "- Support pad technicians remotely or in person during installation",
+            "- Perks : Daily Breakfast, Lunch Allowance, Onsite Gym & Workout Classes",
+            "- In-office perks: lunch, snacks, drinks, and more",
+            "Go onsite and meet with customer analysts to understand their questions",
+            "This includes working on our hybrid-cloud high-performance compute clusters",
+            "Additionally, if hired you will be required to attend in person onboarding.",
+            (
+                "Please note that applicants who progress to the offer stage may be asked"
+                " to attend an in-person interview within one of the Cloudflare Offices."
+            ),
+            (
+                "all members of our team can contribute effectively, whether they are"
+                " working on-site, in a hybrid model, or fully remotely."
+            ),
+        ],
+    )
+    def test_not_a_statement_about_this_role(self, sentence):
+        assert self._pattern(sentence) is None
+
+    def test_a_negated_arrangement_does_not_win(self):
+        """This posting was labelled Fully remote."""
+        assert self._pattern(
+            "Fully remote work is not available.",
+            "This role follows a hybrid schedule and requires in-office presence"
+            " three days per week.",
+        ) == "Hybrid"
+
+    @pytest.mark.parametrize(
+        ("sentence", "expected"),
+        [
+            ("The program runs in person during Summer 2027 in our Chicago and New York offices.",
+             "On-site"),
+            ("- Ability to complete an in-person 12-week internship in our Sydney office.",
+             "On-site"),
+            ("This is a full-time internship, in-person role based in our San Mateo, CA office.",
+             "On-site"),
+            ("Able to work full time, onsite for a minimum of 12 consecutive weeks", "On-site"),
+            ("At Geotab, we have adopted a flexible hybrid working model", "Hybrid"),
+            ("5-20 hours a week, and fully remote (within the U.S.)", "Fully remote"),
+            ("This role is hybrid; onsite gym and cafeteria available", "Hybrid"),
+        ],
+    )
+    def test_real_arrangements_are_still_found(self, sentence, expected):
+        assert self._pattern(sentence) == expected
