@@ -641,6 +641,28 @@ person at a career fair has no path into the system.
 
 ## M5.8 Test `network/drafts.py`
 
+**Done, 17 Sep 2026.** 23 tests, written before any fix so each problem was seen
+failing, and four real bugs came out.
+
+Facts were read for the configured operator whatever `user_id` was passed. Drafting
+for anyone else quoted the wrong person's history, and an empty corpus was no longer
+refused whenever the configured operator had facts: the test for "never borrow
+another operator's facts" received a finished message instead of a refusal. Every
+draft test for a fresh user failed on it.
+
+The provenance pointed at the wrong fact. A model is offered up to three facts and
+told to use one, but only the first was recorded as the source. A model draft now
+names every fact it could have drawn on; a template names the one it used.
+
+When a model invented a figure and its text was swapped for the template, the draft
+kept the model's name and a grounding note about a number that was no longer in it.
+It is now labelled as the template it is.
+
+And with no key configured, the default, the template *is* the provider, so
+`is_fallback` was false and the UI never said "template" on anything. The label now
+keys on what wrote the message. A blank contact name also no longer crashes the
+greeting.
+
 377 lines, zero tests, and by the handoff's own assessment the module most able to
 fabricate. Given that zero-fabrication is this project's strongest commitment, this is
 the worst-placed test gap in the repo. Cover the `CannotDraft` path on an empty corpus,

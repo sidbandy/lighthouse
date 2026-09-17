@@ -702,8 +702,10 @@ export interface Draft {
   body: string;
   word_count: number;
   source_fact_ids: string[];
+  /** "rule_based" means a template wrote it. That is the label to show. */
   provider: string;
-  /** A template rather than a model. Different things; the operator should know. */
+  /** The configured provider failed and the template stood in. Not the same as
+   *  "this is a template": with no key configured the template is the provider. */
   is_fallback: boolean;
   grounding_note: string;
   warnings: string[];

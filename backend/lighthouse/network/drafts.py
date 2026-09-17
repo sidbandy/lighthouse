@@ -79,7 +79,9 @@ class CannotDraft(ValueError):
     """Raised when there is not enough real material to write from."""
 
 
-def _pick_facts(session: Session, contact: Contact, *, limit: int = 3) -> list[llm.SourceFact]:
+def _pick_facts(
+    session: Session, contact: Contact, *, user_id: uuid.UUID, limit: int = 3
+) -> list[llm.SourceFact]:
     """The corpus facts most worth mentioning to this contact.
 
     Ranked by overlap with the language their company's own postings use, so a
@@ -87,12 +89,15 @@ def _pick_facts(session: Session, contact: Contact, *, limit: int = 3) -> list[l
     whichever fact happens to be first. Falls back to recency when there is
     nothing to compare against.
     """
-    from ..core.config import get_settings
-
-    uid = get_settings().operator_id
+    # Always the drafting operator's own facts. This used to read the configured
+    # operator regardless of `user_id`, so a draft could quote someone else's
+    # history, and an empty corpus stopped being refused whenever the configured
+    # operator happened to have facts.
     facts = list(
         session.scalars(
-            select(CorpusFact).where(CorpusFact.user_id == uid).order_by(CorpusFact.created_at)
+            select(CorpusFact)
+            .where(CorpusFact.user_id == user_id)
+            .order_by(CorpusFact.created_at)
         )
     )
     if not facts:
@@ -164,7 +169,7 @@ def build_context(
     )
     return DraftContext(
         contact=contact,
-        facts=_pick_facts(session, contact),
+        facts=_pick_facts(session, contact, user_id=uid),
         company_hook=hook,
         hook_evidence=evidence,
         operator_school=school,
@@ -178,7 +183,12 @@ def build_context(
 
 
 def _opening(context: DraftContext, kind: str) -> str:
-    name = context.contact.name.split()[0]
+    parts = (context.contact.name or "").split()
+    if not parts:
+        # A pasted contact can arrive with no usable name. Better a plain
+        # greeting than an IndexError in the middle of drafting.
+        return "Hi,"
+    name = parts[0]
     if context.shares_school:
         return (
             f"Hi {name} — I'm a {context.operator_school} student "
@@ -342,12 +352,21 @@ def draft_messages(
         )
 
         body = completion.text
+        provider_name = completion.provider.value
+        is_fallback = completion.is_fallback
+        grounding = completion.grounding
         warnings: list[str] = []
-        if not completion.grounding.is_clean:
+        if not grounding.is_clean:
             # Do not silently rewrite it. Hand back the deterministic draft,
             # which can only contain what the corpus says, and explain why.
-            warnings.append(completion.grounding.describe())
+            warnings.append(grounding.describe())
             body = fallback
+            # And label it as what it now is. It kept the model's name, so the
+            # UI said a model wrote text it had not, and the grounding note
+            # described a figure that was no longer in the message.
+            provider_name = llm.Provider.RULE_BASED.value
+            is_fallback = True
+            grounding = llm.verify_grounding(body, context.facts)
         words = len(body.split())
         if words > MAX_WORDS:
             warnings.append(
@@ -367,10 +386,18 @@ def draft_messages(
                 variant=variant,
                 subject=_subject(context, kind),
                 body=body,
-                source_fact_ids=[f.fact_id for f in context.facts[:1]],
-                provider=completion.provider.value,
-                is_fallback=completion.is_fallback,
-                grounding_note=completion.grounding.describe(),
+                # The template only ever uses the first fact. A model is shown
+                # all of them and told to pick one, so its draft names every
+                # fact it could have drawn on -- recording only the first
+                # pointed the trace at the wrong fact whenever it chose another.
+                source_fact_ids=(
+                    [context.facts[0].fact_id]
+                    if provider_name == llm.Provider.RULE_BASED.value
+                    else [f.fact_id for f in context.facts]
+                ),
+                provider=provider_name,
+                is_fallback=is_fallback,
+                grounding_note=grounding.describe(),
                 warnings=warnings,
             )
         )

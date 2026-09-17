@@ -99,7 +99,10 @@ export function DraftPanel({
               </h2>
               <span className="text-2xs text-navy-400 tabular-nums">
                 {draft.word_count} words
-                {draft.is_fallback && " · template"}
+                {/* Keyed on what wrote it, not on whether a fallback happened:
+                    with no key configured the template is the provider, so
+                    is_fallback is false and these were never labelled. */}
+                {draft.provider === "rule_based" && " · template"}
               </span>
             </div>
 
