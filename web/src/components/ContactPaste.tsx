@@ -88,6 +88,7 @@ export function ContactPaste({
       {!parsed ? (
         <>
           <textarea
+            aria-label="Pasted search results, one person per block"
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={7}
@@ -127,6 +128,7 @@ export function ContactPaste({
             {parsed.map((p, i) => (
               <li key={i} className="flex items-baseline gap-2 text-xs">
                 <input
+                  aria-label={`Keep ${p.name}`}
                   type="checkbox"
                   checked={kept.has(i)}
                   onChange={(e) => {

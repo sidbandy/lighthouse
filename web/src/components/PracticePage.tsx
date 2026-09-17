@@ -365,6 +365,7 @@ export function PracticePage() {
           {(phase === "listening" || phase === "idle") && (
             <div>
               <textarea
+                aria-label="Your answer — live captions while you speak, or type it"
                 value={transcript + (interim ? ` ${interim}` : "")}
                 onChange={(e) => setTranscript(e.target.value)}
                 rows={5}

@@ -297,6 +297,7 @@ function StoryEditor({
   return (
     <div className="space-y-2.5">
       <input
+        aria-label="Story title"
         autoFocus
         value={draft.title}
         onChange={(e) => set("title", e.target.value)}

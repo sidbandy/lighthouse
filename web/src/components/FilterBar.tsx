@@ -255,6 +255,7 @@ function SearchInput({ value, onCommit }: { value: string; onCommit: (v: string)
   return (
     <input
       type="search"
+      aria-label="Search by title or company"
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       placeholder="title or company"
@@ -273,6 +274,7 @@ function StateInput({ value, onCommit }: { value: string; onCommit: (v: string) 
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       placeholder="TX, NY"
+      aria-label="States, as two-letter codes separated by commas"
       title="Two-letter state codes, comma separated"
       className={`text-2xs bg-white border rounded px-2 py-1 w-20 text-navy-700 uppercase
                   placeholder:text-navy-300 placeholder:normal-case outline-none

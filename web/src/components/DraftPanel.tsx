@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { Contact, Draft, InteractionKind } from "../api/types";
+import { useDialog } from "../lib/useDialog";
 
 // Two drafts to choose between, and the trace behind them.
 //
@@ -52,11 +53,7 @@ export function DraftPanel({
       .catch((e) => setError(String((e as Error).message ?? e)));
   }, [contact.id, kind]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const { titleId, dialogProps } = useDialog(onClose);
 
   const copy = async (draft: Draft) => {
     await navigator.clipboard.writeText(`${draft.subject}\n\n${draft.body}`);
@@ -67,10 +64,13 @@ export function DraftPanel({
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center p-4 sm:p-8 overflow-y-auto">
       <div className="fixed inset-0 bg-navy-900/40 backdrop-blur-sm animate-fade-in" onClick={onClose} />
-      <div className="relative w-full max-w-3xl bg-white rounded-xl border border-navy-200 shadow-lift animate-fade-in my-auto p-6 space-y-4">
+      <div
+        {...dialogProps}
+        className="relative w-full max-w-3xl bg-white rounded-xl border border-navy-200 shadow-lift animate-fade-in my-auto p-6 space-y-4 focus:outline-none"
+      >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-lg font-700 text-navy-900 leading-tight">
+            <h1 id={titleId} className="text-lg font-700 text-navy-900 leading-tight">
               {KIND_LABELS[kind] ?? "Draft"} to {contact.name}
             </h1>
             <p className="text-2xs text-navy-500 mt-0.5">
@@ -126,6 +126,10 @@ export function DraftPanel({
               <button onClick={() => copy(draft)} className="btn-toggle text-xs">
                 {copied === draft.variant ? "✓ Copied" : "Copy"}
               </button>
+              {/* A button's own label changing is not announced; this is. */}
+              <span role="status" className="sr-only">
+                {copied === draft.variant ? "Copied to clipboard" : ""}
+              </span>
             </div>
           </section>
         ))}

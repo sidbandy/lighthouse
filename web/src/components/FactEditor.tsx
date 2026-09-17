@@ -81,6 +81,7 @@ export function FactEditor({
       </div>
 
       <input
+        aria-label="Title"
         ref={titleRef}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
@@ -92,6 +93,7 @@ export function FactEditor({
 
       {factType !== "skill" || body ? (
         <textarea
+          aria-label="Detail"
           value={body}
           onChange={(e) => setBody(e.target.value)}
           placeholder={BODY_PLACEHOLDER[factType]}

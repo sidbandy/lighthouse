@@ -201,11 +201,15 @@ export function CorpusPage() {
         </div>
       )}
 
-      {flash && (
-        <div className="card p-2.5 border-good/30 bg-good/5 text-xs text-good animate-fade-in">
-          {flash}
-        </div>
-      )}
+      {/* Always mounted: a live region that appears together with its text is
+          often not announced at all. */}
+      <div role="status" aria-live="polite">
+        {flash && (
+          <div className="card p-2.5 border-good/30 bg-good/5 text-xs text-good animate-fade-in">
+            {flash}
+          </div>
+        )}
+      </div>
       {error && corpus && (
         <div className="card p-2.5 border-bad/30 bg-bad/5 text-xs text-bad">{error}</div>
       )}

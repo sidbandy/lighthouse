@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { SourceHealth } from "../api/types";
 import { sourceLabel } from "../lib/format";
+import { useDialog } from "../lib/useDialog";
 
 // Which feeds are working, and which quietly stopped.
 //
@@ -25,11 +26,7 @@ export function SourcePanel({ onClose }: { onClose: () => void }) {
     api.sourceBreakdown().then(setCounts).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const { titleId, dialogProps } = useDialog(onClose);
 
   const quarantined = (health ?? []).filter((s) => s.is_quarantined);
   const failing = (health ?? []).filter((s) => !s.is_quarantined && s.last_error);
@@ -38,10 +35,15 @@ export function SourcePanel({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center p-4 sm:p-8 overflow-y-auto">
       <div className="fixed inset-0 bg-navy-900/40 backdrop-blur-sm animate-fade-in" onClick={onClose} />
-      <div className="relative w-full max-w-2xl bg-white rounded-xl border border-navy-200 shadow-lift animate-fade-in my-auto p-6 space-y-5">
+      <div
+        {...dialogProps}
+        className="relative w-full max-w-2xl bg-white rounded-xl border border-navy-200 shadow-lift animate-fade-in my-auto p-6 space-y-5 focus:outline-none"
+      >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-lg font-700 text-navy-900 leading-tight">Sources</h1>
+            <h1 id={titleId} className="text-lg font-700 text-navy-900 leading-tight">
+              Sources
+            </h1>
             <p className="text-sm text-navy-500 mt-0.5">
               Feeds rot. This is what makes that visible instead of silent — a list that
               quietly stops updating still looks like a list.

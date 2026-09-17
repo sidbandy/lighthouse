@@ -202,6 +202,7 @@ function DraftRow({
     >
       <div className="flex items-start gap-2.5">
         <input
+          aria-label={`Keep “${draft.title}”`}
           type="checkbox"
           checked={draft.keep}
           onChange={(e) => onChange(draft.id, { keep: e.target.checked })}
@@ -226,11 +227,13 @@ function DraftRow({
                 ))}
               </div>
               <input
+                aria-label="Fact title"
                 value={draft.title}
                 onChange={(e) => onChange(draft.id, { title: e.target.value })}
                 className="field text-xs py-1.5"
               />
               <textarea
+                aria-label="Fact detail"
                 value={draft.body}
                 onChange={(e) => onChange(draft.id, { body: e.target.value })}
                 placeholder="Detail — correct anything the extractor got wrong."

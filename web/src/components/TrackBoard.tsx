@@ -301,6 +301,7 @@ function ApplicationCard({
           {versions.length > 0 && (
             <li className="pt-1">
               <select
+                aria-label="Résumé version sent"
                 value={application.resume_version_id ?? ""}
                 disabled={busy}
                 onChange={(e) =>
@@ -347,6 +348,7 @@ function ApplicationCard({
           <div className="flex items-center gap-1.5">
             <label className="text-2xs text-navy-400 shrink-0">on</label>
             <input
+              aria-label="Date it happened"
               type="date"
               value={on}
               max={today()}
@@ -393,6 +395,7 @@ function NotesField({
   useEffect(() => setDraft(value), [value]);
   return (
     <textarea
+      aria-label="Notes"
       value={draft}
       disabled={disabled}
       rows={2}

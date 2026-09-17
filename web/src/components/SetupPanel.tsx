@@ -140,6 +140,7 @@ function TargetPicker({
 
       <div className="relative">
         <input
+          aria-label="Search companies to add as targets"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search companies…"
@@ -315,9 +316,12 @@ function ConstraintsForm({
           interview. The browser already knows the answer, so it is offered
           rather than typed. */}
       <div>
-        <span className="text-2xs text-navy-500">Your timezone</span>
+        <label htmlFor="lh-timezone" className="text-2xs text-navy-500">
+          Your timezone
+        </label>
         <div className="flex items-center gap-2 mt-1">
           <input
+            id="lh-timezone"
             value={draft.timezone ?? ""}
             onChange={(e) => setDraft({ ...draft, timezone: e.target.value || null })}
             placeholder="UTC"
@@ -415,11 +419,19 @@ function ConstraintsForm({
         </label>
       </div>
 
-      {error && <p className="text-2xs text-bad">{error}</p>}
+      {error && (
+        <p className="text-2xs text-bad" role="alert">
+          {error}
+        </p>
+      )}
 
       <button onClick={save} disabled={saving} className="btn-primary text-xs">
         {saving ? "Saving…" : saved ? "Saved ✓" : "Save"}
       </button>
+      {/* A button's own label changing is not announced; this is. */}
+      <span role="status" className="sr-only">
+        {saved ? "Saved" : ""}
+      </span>
     </section>
   );
 }

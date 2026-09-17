@@ -127,6 +127,7 @@ function SaveVersion({ report, fileName }: { report: AtsReport; fileName: string
   return (
     <div className="flex items-center gap-2 flex-wrap">
       <input
+        aria-label="Version name"
         value={label}
         onChange={(e) => setLabel(e.target.value)}
         placeholder="Name this version, e.g. “v3 — security lead”"

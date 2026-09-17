@@ -178,6 +178,7 @@ export function StudentProfileForm({
         <span className="text-2xs text-navy-500">When you graduate</span>
         <div className="grid grid-cols-2 gap-3 mt-1">
           <select
+            aria-label="Graduation season"
             value={draft.graduation_season ?? ""}
             onChange={(e) => set("graduation_season", (e.target.value || null) as Season | null)}
             className="field text-xs"
@@ -190,6 +191,7 @@ export function StudentProfileForm({
             ))}
           </select>
           <select
+            aria-label="Graduation year"
             value={draft.graduation_year ?? ""}
             onChange={(e) => set("graduation_year", e.target.value ? Number(e.target.value) : null)}
             className="field text-xs tabular-nums"
@@ -209,11 +211,19 @@ export function StudentProfileForm({
         )}
       </div>
 
-      {error && <p className="text-2xs text-bad">{error}</p>}
+      {error && (
+        <p className="text-2xs text-bad" role="alert">
+          {error}
+        </p>
+      )}
 
       <button onClick={save} disabled={saving} className="btn-primary text-xs">
         {saving ? "Saving…" : saved ? "Saved ✓" : "Save"}
       </button>
+      {/* A button's own label changing is not announced; this is. */}
+      <span role="status" className="sr-only">
+        {saved ? "Saved" : ""}
+      </span>
     </section>
   );
 }

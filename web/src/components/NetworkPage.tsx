@@ -322,6 +322,7 @@ function ContactRow({
           <div className="space-y-1.5">
             <div className="flex items-center gap-1.5 flex-wrap">
               <input
+                aria-label="Date it happened"
                 type="date"
                 value={on}
                 max={today()}
@@ -331,6 +332,7 @@ function ContactRow({
                            text-navy-700 hover:border-navy-300 focus:border-beacon-500 outline-none"
               />
               <input
+                aria-label="What was discussed"
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
                 placeholder="What was actually discussed — a follow-up three weeks later reads this"

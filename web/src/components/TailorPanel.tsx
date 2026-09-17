@@ -49,6 +49,7 @@ export function TailorPanel({ postingId }: { postingId: string }) {
       </div>
 
       <textarea
+        aria-label="Résumé text (optional)"
         value={resumeText}
         onChange={(e) => setResumeText(e.target.value)}
         placeholder="Optional: paste your résumé text to see what's already on it vs. what you have but left off. Without it, this still shows what the posting wants and what your corpus can back."

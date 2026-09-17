@@ -878,6 +878,21 @@ leave tooltips for genuinely supplementary text.
 
 ## M10.3 Accessibility baseline
 
+**Done, 17 Sep 2026.** All three modals share `useDialog`: `role="dialog"`,
+`aria-modal`, labelled by their heading, focus moved in on open, Tab trapped, Escape
+closes, and focus returned to whatever opened it. Checked in a browser: 0 of 60 Tab
+presses escaped the posting window, and focus came back to the exact card that
+opened it. The posting window is mounted permanently by Discover, so the dialog now
+lives in a child that exists only while a posting is open — otherwise its handlers
+would have run with nothing on screen and swallowed Escape for the whole page.
+
+23 form controls had no accessible name, 7 on first load and 16 more in forms that
+only appear after a click. A static scan over every `<input>`, `<select>` and
+`<textarea>` now finds zero. One of them was the timezone field added the week
+before. Transient confirmations ("Saved ✓", "Copied") changed a button's text,
+which screen readers do not announce; each now has an always-mounted status region,
+and form errors are `role="alert"`.
+
 - Zero `htmlFor` in the codebase and roughly 15 unlabelled inputs
 - No `role="dialog"` or focus trap on the three modals, though Escape works
 - No `aria-live` on toasts
@@ -896,7 +911,7 @@ one place. Five pages hardcoded "Is the backend running on :8077?" for every
 failure, which sent people restarting a server that was up and returning a 500.
 They now share `LoadError`, which shows the client's own message. Checked in a
 browser both ways: API down reads "Could not reach the Lighthouse API at
-http://localhost:8077. Start it with \`make dev\`.", a 500 reads "The API hit an
+http://localhost:8077. Start it with `make dev`.", a 500 reads "The API hit an
 error (500): <detail>". GET failures now use the same `detail()` parsing as writes.
 
 - `App.tsx:120` captures an error string and never renders it

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import { useDialog } from "../lib/useDialog";
 import type { ApplicationEvent, Eligibility, PostingDetail, TrackedState } from "../api/types";
 import { relativeAge, sourceLabel, sponsorshipLabel, termRuleLabel } from "../lib/format";
 import { GhostChecklist } from "./GhostChecklist";
@@ -18,17 +19,29 @@ import { TermChips } from "./TermChips";
 // matter. Those six lead; the original description stays available underneath
 // for when the parser missed something.
 
-export function PostingDrawer({
-  id,
-  onClose,
-  onTrackedChange,
-}: {
+type DrawerProps = {
   id: string | null;
   onClose: () => void;
   /** Fired when the posting's board state changes, so the list behind can
    *  re-render its marker without a manual reload. */
   onTrackedChange?: () => void;
-}) {
+};
+
+// Mounted permanently by Discover with `id` null when closed, so the dialog
+// itself lives one level down and exists only while a posting is open. Otherwise
+// its focus handling would run with nothing on screen -- swallowing Escape for
+// the rest of the page and never moving focus in when a posting opened. Keyed
+// by id so moving from one posting to the next starts clean.
+export function PostingDrawer(props: DrawerProps) {
+  if (!props.id) return null;
+  return <OpenPostingDrawer key={props.id} {...props} id={props.id} />;
+}
+
+function OpenPostingDrawer({
+  id,
+  onClose,
+  onTrackedChange,
+}: DrawerProps & { id: string }) {
   const [posting, setPosting] = useState<PostingDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,13 +78,7 @@ export function PostingDrawer({
       .finally(() => setLoading(false));
   }, [id]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  if (!id) return null;
+  const { titleId, dialogProps } = useDialog(onClose);
 
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center p-4 sm:p-8 overflow-y-auto">
@@ -79,7 +86,10 @@ export function PostingDrawer({
         className="fixed inset-0 bg-navy-900/40 backdrop-blur-sm animate-fade-in"
         onClick={onClose}
       />
-      <div className="relative w-full max-w-3xl bg-white rounded-xl border border-navy-200 shadow-lift animate-fade-in my-auto">
+      <div
+        {...dialogProps}
+        className="relative w-full max-w-3xl bg-white rounded-xl border border-navy-200 shadow-lift animate-fade-in my-auto focus:outline-none"
+      >
         {loading && <div className="p-8 text-sm text-navy-500">Loading…</div>}
         {error && <div className="p-8 text-sm text-bad">Could not load posting. {error}</div>}
         {posting && (
@@ -87,6 +97,7 @@ export function PostingDrawer({
             posting={posting}
             onClose={onClose}
             onTrackedChange={onTrackedChange}
+            titleId={titleId}
             onFetchDescription={pullDescription}
             fetching={fetching}
             fetchNote={fetchNote}
@@ -104,7 +115,9 @@ function DrawerBody({
   onFetchDescription,
   fetching,
   fetchNote,
+  titleId,
 }: {
+  titleId: string;
   posting: PostingDetail;
   onClose: () => void;
   onTrackedChange?: () => void;
@@ -118,7 +131,9 @@ function DrawerBody({
     <div className="p-6 space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-lg font-700 text-navy-900 leading-tight">{posting.title}</h1>
+          <h1 id={titleId} className="text-lg font-700 text-navy-900 leading-tight">
+            {posting.title}
+          </h1>
           <p className="text-sm text-navy-600 mt-0.5">{posting.company_name}</p>
         </div>
         <button onClick={onClose} className="btn-ghost -mr-2 -mt-1 text-navy-500" aria-label="Close">
@@ -351,6 +366,7 @@ function TrackActions({
 
   const dateInput = (
     <input
+      aria-label="Date it happened"
       type="date"
       value={on}
       max={today()}
