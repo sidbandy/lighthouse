@@ -223,3 +223,96 @@ class TestThankYouAfterAnInterview:
         )
         assert thanked.status_code == 200, thanked.text
         assert thanked.json()["stage"] == after_interview["stage"]
+
+@pytest.fixture
+def make_tracked(client):
+    """A posting on the board, plus its cleanup. Postings are shared rows, so
+    they are removed by hand; everything user-scoped goes with the scratch
+    operator sweep."""
+    import uuid as _uuid
+
+    from sqlalchemy import delete
+
+    from lighthouse.core.db import SessionLocal
+    from lighthouse.core.models import Company, Posting
+
+    made: list[tuple] = []
+
+    def _make() -> str:
+        slug = _uuid.uuid4().hex[:12]
+        with SessionLocal() as s:
+            company = Company(name=f"Bulk {slug}", canonical_name=f"bulk {slug}")
+            s.add(company)
+            s.flush()
+            posting = Posting(
+                company_id=company.id, title=f"Bulk Intern {slug}",
+                normalized_title="bulk intern",
+                url=f"https://bulk.test/{slug}", canonical_url=f"https://bulk.test/{slug}",
+            )
+            s.add(posting)
+            s.commit()
+            made.append((posting.id, company.id))
+            pid = posting.id
+        return client.post(f"/api/postings/{pid}/apply").json()["id"]
+
+    yield _make
+
+    with SessionLocal() as s:
+        for posting_id, company_id in made:
+            s.execute(delete(Posting).where(Posting.id == posting_id))
+            s.execute(delete(Company).where(Company.id == company_id))
+        s.commit()
+
+
+class TestBulkEvents:
+    """Logging ten rows one at a time is friction exactly when volume matters.
+    The rule that keeps it honest: a transition that is not true from where a
+    row sits is refused with a reason, never forced into the timeline every
+    wait figure is computed from."""
+
+    def test_one_event_across_several_applications(self, client, make_tracked):
+        ids = [make_tracked() for _ in range(3)]
+
+        body = client.post(
+            "/api/applications/events/bulk",
+            json={"application_ids": ids, "event_type": "applied"},
+        ).json()
+
+        assert len(body["updated"]) == 3
+        assert body["skipped"] == []
+        assert {a["stage"] for a in body["updated"]} == {"APPLIED"}
+
+    def test_a_dishonest_transition_is_skipped_with_its_reason(self, client, make_tracked):
+        saved = make_tracked()
+        applied = make_tracked()
+        client.post(f"/api/applications/{applied}/events", json={"event_type": "applied"})
+
+        body = client.post(
+            "/api/applications/events/bulk",
+            json={"application_ids": [saved, applied], "event_type": "assessment_received"},
+        ).json()
+
+        assert [a["id"] for a in body["updated"]] == [applied]
+        (skip,) = body["skipped"]
+        assert skip["application_id"] == saved
+        assert "Already at Saved" in skip["reason"]
+
+    def test_an_unknown_application_is_reported_not_fatal(self, client, make_tracked):
+        import uuid as _uuid
+
+        real = make_tracked()
+        body = client.post(
+            "/api/applications/events/bulk",
+            json={"application_ids": [real, str(_uuid.uuid4())], "event_type": "applied"},
+        ).json()
+
+        assert len(body["updated"]) == 1
+        assert "No longer on the board" in body["skipped"][0]["reason"]
+
+    def test_an_unknown_event_type_is_refused_outright(self, client, make_tracked):
+        response = client.post(
+            "/api/applications/events/bulk",
+            json={"application_ids": [make_tracked()], "event_type": "vibes"},
+        )
+
+        assert response.status_code == 422

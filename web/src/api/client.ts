@@ -30,6 +30,7 @@ import type {
   ParsedContact,
   PracticeQuestion,
   PostingDetail,
+  BulkEventResult,
   TriageGroup,
   PracticeCapability,
   ReferralReport,
@@ -293,6 +294,13 @@ export const api = {
 
   fetchDescription: (postingId: string) =>
     send<DescriptionFetch>("POST", `/api/postings/${postingId}/description`),
+
+  bulkLogEvent: (applicationIds: string[], event: ApplicationEvent, occurredAt?: string) =>
+    send<BulkEventResult>("POST", "/api/applications/events/bulk", {
+      application_ids: applicationIds,
+      event_type: event,
+      occurred_at: occurredAt,
+    }),
 
   weeklyBrief: () => get<WeeklyBrief>("/api/briefing/weekly"),
   triage: () => get<TriageGroup[]>("/api/briefing/triage"),

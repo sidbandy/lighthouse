@@ -322,5 +322,30 @@ class ScheduledItemIn(BaseModel):
     status: str = "PENDING"
 
 
+class BulkEventIn(BaseModel):
+    application_ids: list[UUID] = Field(min_length=1, max_length=200)
+    event_type: str
+    occurred_at: datetime | None = Field(
+        default=None,
+        description="When it actually happened. Defaults to now; pass the real date when "
+        "back-filling, because every wait-time figure depends on it.",
+    )
+    note: str = ""
+
+
+class SkippedEventOut(BaseModel):
+    application_id: UUID
+    posting_title: str
+    reason: str = Field(
+        description="Why this one was left alone. Logged events are facts, so a transition "
+        "that is not honest from where a row sits is refused rather than forced."
+    )
+
+
+class BulkEventOut(BaseModel):
+    updated: list[ApplicationOut] = Field(default_factory=list)
+    skipped: list[SkippedEventOut] = Field(default_factory=list)
+
+
 class ScheduledStatusIn(BaseModel):
     status: str = Field(description="PENDING | SCHEDULED | COMPLETED")

@@ -6,6 +6,7 @@ import type {
   ApplicationEvent,
   Board,
   ResumeVersion,
+  SkippedEvent,
   Stage,
 } from "../api/types";
 import { atMidday, today } from "../lib/dates";
@@ -55,6 +56,32 @@ export function TrackBoard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Application sprees are how the search actually happens; logging ten rows
+  // one at a time is friction exactly when volume matters.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [skipped, setSkipped] = useState<SkippedEvent[]>([]);
+
+  const toggleSelected = (id: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  const logMany = async (event: ApplicationEvent, on: string) => {
+    setBusyId("bulk");
+    try {
+      const result = await api.bulkLogEvent([...selected], event, atMidday(on));
+      setSkipped(result.skipped);
+      setSelected(new Set());
+      await load();
+      setError(null);
+    } catch (e) {
+      setError(String((e as Error).message ?? e));
+    } finally {
+      setBusyId(null);
+    }
+  };
   const [showClosed, setShowClosed] = useState(false);
 
   const load = useCallback(async () => {
@@ -167,6 +194,30 @@ export function TrackBoard() {
             </section>
           )}
 
+          <BulkBar
+            applications={[...live, ...closed].filter((a) => selected.has(a.id))}
+            busy={busyId === "bulk"}
+            onApply={logMany}
+            onClear={() => setSelected(new Set())}
+          />
+
+          {skipped.length > 0 && (
+            <div className="card p-3 border-warn/30 bg-warn/5 space-y-1" role="status">
+              <p className="text-2xs font-600 text-navy-700">
+                {skipped.length} left alone — a stage change has to be true from where a row
+                actually sits.
+              </p>
+              {skipped.map((s) => (
+                <p key={s.application_id} className="text-2xs text-navy-500">
+                  {s.posting_title} — {s.reason}
+                </p>
+              ))}
+              <button onClick={() => setSkipped([])} className="btn-ghost text-2xs">
+                Dismiss
+              </button>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             {COLUMNS.map((col) => {
               const items = live.filter((a) => a.stage === col.stage);
@@ -195,6 +246,8 @@ export function TrackBoard() {
                           onLog={log}
                           onUntrack={untrack}
                           onPatch={patch}
+                          selected={selected.has(a.id)}
+                          onSelect={() => toggleSelected(a.id)}
                         />
                       ))
                     )}
@@ -217,6 +270,8 @@ export function TrackBoard() {
                     onLog={log}
                     onUntrack={untrack}
                     onPatch={patch}
+                    selected={selected.has(a.id)}
+                    onSelect={() => toggleSelected(a.id)}
                   />
                 ))}
               </div>
@@ -228,6 +283,67 @@ export function TrackBoard() {
   );
 }
 
+// Only the transitions that are honest for *every* selected row. Offering one
+// that is not would mean logging a stage change that did not happen into the
+// timeline every wait-time figure is computed from.
+function BulkBar({
+  applications,
+  busy,
+  onApply,
+  onClear,
+}: {
+  applications: Application[];
+  busy: boolean;
+  onApply: (event: ApplicationEvent, on: string) => void;
+  onClear: () => void;
+}) {
+  const [on, setOn] = useState(today());
+  if (applications.length === 0) return null;
+
+  const shared = applications
+    .map((a) => new Set(a.next_events.map((t) => t.event_type)))
+    .reduce((acc, set) => new Set([...acc].filter((e) => set.has(e))));
+  const labels = new Map(
+    applications.flatMap((a) => a.next_events.map((t) => [t.event_type, t.label] as const)),
+  );
+
+  return (
+    <div className="card p-3 border-beacon-500/30 bg-beacon-glow sticky top-16 z-20">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-xs font-600 text-navy-800">
+          {applications.length} selected
+        </span>
+        <input
+          type="date"
+          value={on}
+          max={today()}
+          onChange={(e) => setOn(e.target.value || today())}
+          aria-label="Date these happened"
+          className="text-2xs bg-white border border-navy-200 rounded px-1.5 py-0.5 text-navy-700"
+        />
+        {[...shared].map((event) => (
+          <button
+            key={event}
+            disabled={busy}
+            onClick={() => onApply(event as ApplicationEvent, on)}
+            className="btn-toggle text-2xs disabled:opacity-40"
+          >
+            {labels.get(event) ?? event}
+          </button>
+        ))}
+        {shared.size === 0 && (
+          <span className="text-2xs text-navy-500">
+            No stage change is true for all of these. Narrow the selection.
+          </span>
+        )}
+        <button onClick={onClear} className="btn-ghost text-2xs ml-auto">
+          Clear
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ApplicationCard({
   application,
   versions,
@@ -235,8 +351,12 @@ function ApplicationCard({
   onLog,
   onUntrack,
   onPatch,
+  selected,
+  onSelect,
 }: {
   application: Application;
+  selected: boolean;
+  onSelect: () => void;
   versions: ResumeVersion[];
   busy: boolean;
   onLog: (id: string, event: ApplicationEvent, on: string) => void;
@@ -257,7 +377,14 @@ function ApplicationCard({
   return (
     <div className={`card p-3 ${application.is_terminal ? "opacity-60" : ""}`}>
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onSelect}
+          aria-label={`Select ${application.posting_title}`}
+          className="mt-1 accent-beacon-500 cursor-pointer shrink-0"
+        />
+        <div className="min-w-0 flex-1">
           <a
             href={application.posting_url}
             target="_blank"

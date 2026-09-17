@@ -1014,3 +1014,16 @@ export interface Tmay {
   grounding_note: string;
   warnings: string[];
 }
+
+/** One row a bulk event was not applied to, and why. A transition that is not
+ *  honest from where a row sits is refused rather than forced. */
+export interface SkippedEvent {
+  application_id: string;
+  posting_title: string;
+  reason: string;
+}
+
+export interface BulkEventResult {
+  updated: Application[];
+  skipped: SkippedEvent[];
+}

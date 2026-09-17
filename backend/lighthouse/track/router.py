@@ -13,6 +13,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core import events as event_log
@@ -26,6 +27,8 @@ from .schemas import (
     ApplicationPatchIn,
     AtsReportOut,
     BoardOut,
+    BulkEventIn,
+    BulkEventOut,
     ConversionOut,
     FindingOut,
     FunnelOut,
@@ -40,6 +43,7 @@ from .schemas import (
     ScheduledItemIn,
     ScheduledItemOut,
     ScheduledStatusIn,
+    SkippedEventOut,
     StageCountOut,
     StageEntryOut,
     TailorReportOut,
@@ -423,6 +427,86 @@ def log_application_event(
     posting = session.get(Posting, application.posting_id)
     history = event_log.history(session, entity_type=applications.ENTITY, entity_id=application.id)
     return _application_out(applications.fold(application, history), posting)
+
+
+@router.post("/applications/events/bulk", response_model=BulkEventOut)
+def log_bulk_events(
+    payload: BulkEventIn, session: Session = Depends(get_session)
+) -> BulkEventOut:
+    """Log one event against several applications.
+
+    Application sprees are how the search actually happens, and logging ten
+    rows one at a time is friction exactly when volume matters.
+
+    Each row is checked against the transitions that are honest from where it
+    sits: 'offer' on something only saved is not a fact, and forcing it would
+    put a wrong stage in a timeline that every wait figure is computed from. The
+    ones that cannot take the event are returned with the reason rather than
+    silently dropped.
+    """
+    # Checked once, up front: an unknown event name is bad input, and reporting
+    # it per row as "already at Saved" would blame the board for a typo.
+    if payload.event_type not in applications.ACCEPTED_EVENTS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"unknown event type {payload.event_type!r}; expected one of "
+            f"{sorted(applications.ACCEPTED_EVENTS)}",
+        )
+
+    rows = session.scalars(
+        select(Application).where(Application.id.in_(payload.application_ids))
+    ).all()
+    found = {row.id: row for row in rows}
+
+    updated: list[ApplicationOut] = []
+    skipped: list[SkippedEventOut] = []
+    for application_id in payload.application_ids:
+        application = found.get(application_id)
+        if application is None:
+            skipped.append(
+                SkippedEventOut(
+                    application_id=application_id,
+                    posting_title="—",
+                    reason="No longer on the board.",
+                )
+            )
+            continue
+
+        history = event_log.history(
+            session, entity_type=applications.ENTITY, entity_id=application.id
+        )
+        state = applications.fold(application, history)
+        posting = session.get(Posting, application.posting_id)
+        title = posting.title if posting else "—"
+        allowed = {t.event_type for t in applications.transitions_from(state.stage)}
+        if payload.event_type not in allowed and payload.event_type != "note":
+            skipped.append(
+                SkippedEventOut(
+                    application_id=application_id,
+                    posting_title=title,
+                    reason=f"Already at {applications.STAGE_LABELS[state.stage]}.",
+                )
+            )
+            continue
+
+        try:
+            applications.log_event(
+                session,
+                application,
+                payload.event_type,
+                occurred_at=payload.occurred_at,
+                note=payload.note,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        refreshed = event_log.history(
+            session, entity_type=applications.ENTITY, entity_id=application.id
+        )
+        updated.append(_application_out(applications.fold(application, refreshed), posting))
+
+    session.commit()
+    return BulkEventOut(updated=updated, skipped=skipped)
 
 
 @router.delete("/applications/{application_id}", status_code=204)
