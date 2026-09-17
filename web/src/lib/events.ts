@@ -6,6 +6,9 @@
 /** A postings refresh finished; anything showing postings should reload. */
 export const POSTINGS_REFRESHED = "lighthouse:postings-refreshed";
 
+/** A corpus fact was added from somewhere other than the corpus page. */
+export const CORPUS_CHANGED = "lighthouse:corpus-changed";
+
 /** A résumé version was saved, renamed or deleted. */
 export const RESUME_VERSIONS_CHANGED = "lighthouse:resume-versions-changed";
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { LoadError } from "./LoadError";
+import { CORPUS_CHANGED } from "../lib/events";
 import type {
   Corpus,
   Coverage,
@@ -86,6 +87,16 @@ export function CorpusPage() {
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A win logged from the header is a fact like any other, so this page should
+  // not need a reload to show it.
+  useEffect(() => {
+    const refresh = () => {
+      loadCorpus().catch((e) => setError(String((e as Error).message ?? e)));
+    };
+    window.addEventListener(CORPUS_CHANGED, refresh);
+    return () => window.removeEventListener(CORPUS_CHANGED, refresh);
+  }, [loadCorpus]);
 
   // Coverage is the expensive call, so it reloads on its own when the market
   // filter changes rather than dragging the whole page with it.

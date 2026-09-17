@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { api } from "../api/client";
 import type { CycleCount, SourceHealth } from "../api/types";
 import { announcePostingsRefreshed } from "../lib/events";
+import { QuickWinButton } from "./QuickWin";
 import { RefreshButton } from "./RefreshButton";
 import { SourcePanel } from "./SourcePanel";
 
@@ -147,6 +148,12 @@ export function Header() {
           </div>
         )}
 
+        <QuickWinButton
+          className="hidden lg:inline-flex shrink-0 px-2.5 py-1 rounded-md text-2xs font-medium
+                     border border-beacon-500/40 text-beacon-400 hover:text-white
+                     hover:bg-white/[0.08] transition-colors"
+        />
+
         <div className="hidden lg:block">{sourceButton}</div>
 
         <button
@@ -218,7 +225,13 @@ export function Header() {
             </div>
           )}
 
-          <div className="mt-3 pt-3 border-t border-white/10">{sourceButton}</div>
+          <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between gap-3">
+            {sourceButton}
+            <QuickWinButton
+              className="shrink-0 px-2.5 py-1.5 rounded-md text-xs font-medium border
+                         border-beacon-500/40 text-beacon-400 hover:text-white hover:bg-white/[0.08]"
+            />
+          </div>
         </div>
       )}
 

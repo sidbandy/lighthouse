@@ -753,6 +753,12 @@ concrete dated daily plan.
 
 ## M6.4 Accomplishment log (spec §6.10)
 
+**Done, 17 Sep 2026.** "+ Log a win" in the masthead and in the phone menu, from any
+page, writing a real corpus fact — the same kind match scoring, tailoring, drafts and
+drift checking already read. Title, a sentence of detail, and a type (achievement by
+default). It records exactly what is typed and expands nothing. The corpus page
+refreshes when one is logged while it is open. Tested on desktop and at 390px.
+
 Corpus fact CRUD exists. The affordance the spec describes does not. A quick-add that
 captures a shipped feature or a fixed bug in ten seconds, from any page, so it is there in
 February when you cannot remember what you did in September. Feeds `corpus_facts`
