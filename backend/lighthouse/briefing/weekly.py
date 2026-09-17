@@ -149,6 +149,12 @@ def build(
         for state, posting in board
         if (state.days_silent(today) or 0) >= STALE_AFTER_DAYS
     ]
+    # What is owed on applications -- a thank-you is expected within a day of an
+    # interview, so it sits straight after the dated commitments.
+    owed = _application_followups(session, uid, board, today)
+    if owed is not None:
+        brief.sections.insert(1, owed)
+
     brief.sections.append(
         BriefSection(
             key="stale",
@@ -269,6 +275,58 @@ def build(
         brief.funnel_note = report.basis()
     brief.baseline_note = baselines.note()
     return brief
+
+
+def _application_followups(
+    session: Session, uid: uuid.UUID, board, today: date
+) -> BriefSection | None:
+    """Thank-yous after interviews, check-ins, and nudges where someone is known.
+
+    Absent rather than empty when nothing is live: the stale-applications section
+    already says the board is empty, and saying it twice is noise.
+    """
+    from sqlalchemy import select
+
+    from ..core.models import Contact
+    from ..track.followups import followup_for
+
+    live = [(state, posting) for state, posting in board if state.stage.is_live]
+    if not live:
+        return None
+
+    company_ids = {p.company_id for _, p in live if p.company_id}
+    known: dict = {}
+    if company_ids:
+        for company_id, name in session.execute(
+            select(Contact.company_id, Contact.name)
+            .where(Contact.user_id == uid, Contact.company_id.in_(company_ids))
+            .order_by(Contact.created_at)
+        ):
+            known.setdefault(company_id, name)
+
+    items = []
+    for state, posting in live:
+        step = followup_for(state, contact_at_company=known.get(posting.company_id))
+        if step is None:
+            continue
+        company = posting.company.name if posting.company else "—"
+        items.append(
+            BriefItem(
+                kind="application_followup",
+                title=f"{step.action} · {posting.title} at {company}",
+                detail=step.reason,
+                link="/applications",
+                due_on=step.due_on,
+                is_late=step.days_until(today) < 0,
+            )
+        )
+    items.sort(key=lambda i: i.due_on or today)
+    return BriefSection(
+        key="application_followups",
+        title="Owed on applications",
+        items=items,
+        empty_note="Nothing owed. No interview is waiting on a thank-you or a check-in.",
+    )
 
 
 def _deadlines(session: Session, uid: uuid.UUID, today: date) -> BriefSection:

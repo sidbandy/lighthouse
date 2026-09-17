@@ -171,3 +171,55 @@ class TestNotFound:
     def test_unknown_ids_are_404_not_500(self, client, path):
         response = client.post(path) if "drafts" in path else client.get(path)
         assert response.status_code == 404, f"{path} -> {response.status_code}"
+
+
+class TestThankYouAfterAnInterview:
+    """The button end to end: offered once an interview is logged, accepted when
+    pressed, and not a stage change."""
+
+    @pytest.fixture
+    def posting_id(self):
+        import uuid as _uuid
+
+        from lighthouse.core.db import SessionLocal
+        from lighthouse.core.models import Company, Posting
+
+        slug = _uuid.uuid4().hex[:12]
+        with SessionLocal() as s:
+            company = Company(name=f"Smoke {slug}", canonical_name=f"smoke {slug}")
+            s.add(company)
+            s.flush()
+            posting = Posting(
+                company_id=company.id, title="Smoke Intern", normalized_title="smoke intern",
+                url=f"https://smoke.test/{slug}", canonical_url=f"https://smoke.test/{slug}",
+            )
+            s.add(posting)
+            s.commit()
+            pid, cid = posting.id, company.id
+        yield pid
+        # Core deletes, not session.delete: the ORM would null the posting's
+        # company_id first instead of letting the database cascade, and the
+        # application rows still reference the posting at this point.
+        from sqlalchemy import delete
+
+        with SessionLocal() as s:
+            s.execute(delete(Posting).where(Posting.id == pid))
+            s.execute(delete(Company).where(Company.id == cid))
+            s.commit()
+
+    def test_offered_accepted_and_not_a_stage(self, client, posting_id):
+        app = client.post(f"/api/postings/{posting_id}/apply", json={"event_type": "applied"})
+        assert app.status_code == 201, app.text
+        app_id = app.json()["id"]
+
+        after_interview = client.post(
+            f"/api/applications/{app_id}/events", json={"event_type": "interview_completed"}
+        ).json()
+        offered = {t["event_type"] for t in after_interview["next_events"]}
+        assert "thank_you_sent" in offered
+
+        thanked = client.post(
+            f"/api/applications/{app_id}/events", json={"event_type": "thank_you_sent"}
+        )
+        assert thanked.status_code == 200, thanked.text
+        assert thanked.json()["stage"] == after_interview["stage"]

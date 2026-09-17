@@ -82,7 +82,18 @@ STAGE_LABELS: dict[Stage, str] = {
 # Events that are the *operator* acting rather than the employer responding.
 # Silence is measured from the last employer signal, so these do not reset it —
 # otherwise adding a note to a dead application would make it look alive.
-OPERATOR_EVENTS = frozenset({"saved", "applied", "note", "withdrawn"})
+OPERATOR_EVENTS = frozenset({"saved", "applied", "note", "withdrawn", "thank_you_sent"})
+
+# Things the operator did that are not stages. Kept out of the stage timeline --
+# a thank-you does not move an application anywhere -- but recorded, so the
+# follow-up engine can tell whether one went out. Listed in OPERATOR_EVENTS too:
+# sending a thank-you is not the employer responding, and counting it as a signal
+# would restart the silence clock that ghosting and triage run on.
+ACTION_EVENTS = frozenset({"thank_you_sent"})
+
+# Everything log_event accepts. One set, used by the check and by the test that
+# every transition offered to the client is accepted, so the two cannot drift.
+ACCEPTED_EVENTS = frozenset({*EVENT_STAGES, "note", *ACTION_EVENTS})
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,11 +130,13 @@ NEXT_EVENTS: dict[Stage, tuple[Transition, ...]] = {
     ),
     Stage.INTERVIEW: (
         Transition("interview_completed", "Interview done"),
+        Transition("thank_you_sent", "Sent thank-you"),
         Transition("final_round", "Final round"),
         Transition("offer", "Offer"),
         Transition("rejected", "Rejected", is_setback=True),
     ),
     Stage.FINAL: (
+        Transition("thank_you_sent", "Sent thank-you"),
         Transition("offer", "Offer"),
         Transition("rejected", "Rejected", is_setback=True),
     ),
@@ -166,6 +179,8 @@ class ApplicationState:
     timeline: list[StageEntry] = field(default_factory=list)
     notes: str | None = None
     resume_version_id: uuid.UUID | None = None
+    # Non-stage actions, as (event_type, occurred_at). See ACTION_EVENTS.
+    actions: list[tuple[str, datetime]] = field(default_factory=list)
 
     @property
     def applied_at(self) -> datetime | None:
@@ -217,7 +232,11 @@ def fold(
     ones so the rejection still wins. Nothing is inferred that was not logged.
     """
     timeline: list[StageEntry] = []
+    actions: list[tuple[str, datetime]] = []
     for event in entries:
+        if event.event_type in ACTION_EVENTS:
+            actions.append((event.event_type, event.occurred_at))
+            continue
         stage = EVENT_STAGES.get(event.event_type)
         if stage is None:
             # Notes and unrecognised types are not stages, so they stay out of
@@ -240,6 +259,7 @@ def fold(
         timeline=timeline,
         notes=application.notes,
         resume_version_id=application.resume_version_id,
+        actions=actions,
     )
 
 
@@ -298,9 +318,9 @@ def log_event(
     user_id: uuid.UUID | None = None,
 ):
     """Record a stage change. Raises ``ValueError`` on an unknown event type."""
-    if event_type not in EVENT_STAGES and event_type != "note":
+    if event_type not in ACCEPTED_EVENTS:
         raise ValueError(
-            f"unknown event type {event_type!r}; expected one of {sorted(EVENT_STAGES) + ['note']}"
+            f"unknown event type {event_type!r}; expected one of {sorted(ACCEPTED_EVENTS)}"
         )
     return event_log.record(
         session,

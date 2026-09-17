@@ -306,3 +306,43 @@ class TestTargetsWaiting:
 
         for phrase in ("historically", "usually", "typically", "normally"):
             assert phrase not in detail
+
+
+class TestOwedOnApplications:
+    def test_an_interview_without_a_thank_you_is_listed(self, session, user_id):
+        _applied(session, user_id, days_ago=6, then="interview_completed")
+
+        brief = weekly.build(session, today=TODAY, user_id=user_id)
+        section = _section(brief, "application_followups")
+
+        assert section.count == 1
+        assert section.items[0].title.startswith("Send a thank-you note")
+
+    def test_it_sits_straight_after_dated_commitments(self, session, user_id):
+        _applied(session, user_id, days_ago=6, then="interview_completed")
+
+        keys = [s.key for s in weekly.build(session, today=TODAY, user_id=user_id).sections]
+
+        assert keys.index("application_followups") == keys.index("deadlines") + 1
+
+    def test_a_nudge_only_appears_when_someone_is_known_there(self, session, user_id):
+        from lighthouse.core.models import Contact, Posting
+
+        app = _applied(session, user_id, days_ago=20)
+        brief = weekly.build(session, today=TODAY, user_id=user_id)
+        assert _section(brief, "application_followups").count == 0
+
+        posting = session.get(Posting, app.posting_id)
+        session.add(
+            Contact(user_id=user_id, name="Priya Raman", company_id=posting.company_id)
+        )
+        session.flush()
+
+        brief = weekly.build(session, today=TODAY, user_id=user_id)
+        (item,) = _section(brief, "application_followups").items
+        assert item.title.startswith("Nudge Priya Raman")
+
+    def test_nothing_live_means_no_section(self, session, user_id):
+        brief = weekly.build(session, today=TODAY, user_id=user_id)
+
+        assert "application_followups" not in {s.key for s in brief.sections}

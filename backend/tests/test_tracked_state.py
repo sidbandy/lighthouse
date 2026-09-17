@@ -87,7 +87,7 @@ class TestTransitions:
         button. Checked across every stage rather than spot-checked."""
         for stage in Stage:
             for transition in transitions_from(stage):
-                assert transition.event_type in applications.EVENT_STAGES
+                assert transition.event_type in applications.ACCEPTED_EVENTS
 
 
 class TestStatesForPostings:

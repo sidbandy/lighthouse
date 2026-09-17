@@ -497,7 +497,9 @@ export type ApplicationEvent =
   | "rejected"
   | "withdrawn"
   | "accepted"
-  | "note";
+  | "note"
+  /** Not a stage: records that a thank-you went out after an interview. */
+  | "thank_you_sent";
 
 export interface StageEntry {
   event_type: string;

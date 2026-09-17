@@ -617,6 +617,23 @@ This is a research afternoon plus a design decision, not an engineering task.
 
 ## M5.5 Networking cadence rows (spec §5.4)
 
+**Done, 17 Sep 2026, with a correction.** The post-coffee-chat row was already built
+(thank-you at a day, update at 24, quarterly after). What was genuinely missing lives
+on applications, not contacts, and is now `track/followups.py`: after an interview, a
+thank-you due that day, then a check-in after ten quiet days (stated in the reason as a
+default, not the employer's timeline); after applying, a nudge only when a contact at
+that company exists, because advice with nobody to send it to is not actionable. It
+leads the briefing straight after dated commitments, and "Sent thank-you" is offered
+on the board once an interview is logged.
+
+The trap it avoided: the fold dropped any event that was not a stage, and anything not
+in `OPERATOR_EVENTS` counted as the employer responding. A logged thank-you would have
+been invisible to the code looking for it, or would have restarted the silence clock
+that ghosting and triage run on. Non-stage actions are now kept on the folded state
+and listed as operator events, with a test that a thank-you leaves `days_silent`
+unchanged. The accepted-events check and the "every offered button is accepted" test
+now read one shared set.
+
 Built is 7 days, 14 days, stop, which is the cold-outreach row only. Three rows missing.
 
 - Post-application. 5 to 7 business days, then 7 more, then passive monitoring
