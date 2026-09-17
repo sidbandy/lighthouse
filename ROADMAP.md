@@ -913,6 +913,13 @@ redundant requests per normal session.
 
 ## M11.1 Point tests at a scratch database
 
+**Done, 17 Sep 2026.** The suite runs against `lighthouse_test`, which it creates,
+enables pgvector on and migrates to head at the start of every run, so a fresh
+checkout and a new migration both just work. A guard refuses any database whose
+name lacks `test`. Measured first: against an empty migrated database only 3 of 959
+tests failed, all measuring coverage against the live market; they now seed a small
+fixture market of their own. 12s to 2.3s.
+
 `conftest.py` pins the suite to the same local database holding 23,268 real postings.
 Isolation currently rests on every test remembering to roll back, and `test_api_smoke.py`
 drives real write endpoints where transaction control sits inside the handler. This is one
@@ -941,6 +948,14 @@ the project.
 appears in no Python file, so remove it.
 
 ## M11.5 The verification trap
+
+**Partly done, 17 Sep 2026.** `make verify` runs ruff, the test suite, the frontend
+typecheck and the build, and stops at the first failure. It exists because a lint
+error reached main when a commit ran on a separate line from the check meant to gate
+it. Two Makefile targets were also simply broken: `make dev` served on :8000 while
+the frontend calls :8077, and `make migrate`/`db-reset` ran Alembic from the repo
+root, where it cannot find its config. The `/health` and operator-id checks are
+still manual.
 
 HANDOFF3 §9.0 documented it and it will recur. `/health` proves nothing. Verify with
 `curl :PORT/openapi.json | jq '.paths | length'` and check the operator id with

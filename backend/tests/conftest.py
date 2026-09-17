@@ -59,8 +59,9 @@ def _provision_test_database(url: str) -> None:
     with psycopg.connect(target, autocommit=True) as conn:
         conn.execute("create extension if not exists vector")
 
-    from alembic import command
     from alembic.config import Config
+
+    from alembic import command
 
     backend = Path(__file__).resolve().parents[1]
     config = Config(str(backend / "alembic.ini"))
