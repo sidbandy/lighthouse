@@ -245,25 +245,6 @@ class SourceHealthOut(BaseModel):
     is_quarantined: bool = False
 
 
-class IngestSourceResult(BaseModel):
-    source_id: str
-    ok: bool
-    row_count: int = 0
-    error: str | None = None
-    quarantined: bool = False
-
-
-class IngestResultOut(BaseModel):
-    summary: str
-    raw_count: int
-    merged_count: int
-    created: int
-    updated: int
-    skipped_not_applyable: int
-    term_rules: dict[str, int]
-    sources: list[IngestSourceResult]
-
-
 class DescriptionFetchOut(BaseModel):
     """The result of fetching one posting's description on demand."""
 

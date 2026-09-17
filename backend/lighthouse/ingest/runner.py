@@ -94,8 +94,3 @@ def start(*, max_tier: int = 2) -> tuple[bool, RunState]:
 
 def status() -> RunState:
     return _runner.state
-
-
-def _reset_for_tests() -> None:
-    global _runner
-    _runner = _Runner()

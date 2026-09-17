@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from enum import IntEnum
 
 from ..core.textanalysis import extract_phrases, is_technical, profile, stem, tokenize
-from ..discover.match import CorpusIndex, TermMatch
+from ..discover.match import CorpusIndex
 
 IMPORTANT_THRESHOLD = 3
 CORE_THRESHOLD = 5
@@ -526,16 +526,3 @@ def tailor(
     requirements.sort(key=lambda r: (-r.tier, -r.posting_count, not r.is_technical))
     report.requirements = requirements[:max_terms]
     return report
-
-
-def term_to_match(req: Requirement) -> TermMatch:
-    """Adapt a Requirement to the TermMatch shape the discover UI already
-    knows, so the two surfaces render identically."""
-    return TermMatch(
-        term=req.term,
-        display=req.display,
-        posting_count=req.posting_count,
-        corpus_count=req.corpus_count,
-        is_technical=req.is_technical,
-        component_evidence=req.component_evidence,
-    )

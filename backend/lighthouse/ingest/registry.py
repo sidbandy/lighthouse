@@ -150,7 +150,3 @@ def connectors_by_tier(max_tier: int = 5) -> list[Connector]:
     seconds, with the slower breadth tiers layered on when wanted.
     """
     return [c for c in all_connectors() if c.tier <= max_tier]
-
-
-def get_connector(source_id: str) -> Connector | None:
-    return next((c for c in all_connectors() if c.source_id == source_id), None)

@@ -493,11 +493,6 @@ TOPICS: tuple[Topic, ...] = (
 TOPICS_BY_SLUG: dict[str, Topic] = {t.slug: t for t in TOPICS}
 
 
-def core_problems() -> list[Problem]:
-    """The set worth doing before anything else."""
-    return [p for p in PROBLEMS if p.is_core]
-
-
 def problems_for(pattern_slug: str) -> list[Problem]:
     """Every catalogued problem for one pattern, easiest first."""
     order = {"easy": 0, "medium": 1, "hard": 2}
