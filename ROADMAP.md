@@ -760,6 +760,10 @@ directly, which means it feeds match scoring, tailoring, drafts and drift checki
 
 ## M6.5 Pattern drill-in
 
+**Done, 17 Sep 2026.** Each pattern in "Your record by pattern" expands to its
+catalogued problems, each with the same attempt-logging buttons the suggestions use,
+loaded on first open. The API and client function existed; nothing called them.
+
 `patternProblems` is an orphaned client function. No path from a weak pattern to its
 problems.
 

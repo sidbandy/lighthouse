@@ -2,7 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { LoadError } from "./LoadError";
-import type { AttemptOutcome, StudyHome, Suggestion, TopicNeed } from "../api/types";
+import type {
+  AttemptOutcome,
+  PatternRecord,
+  StudyHome,
+  StudyProblem,
+  Suggestion,
+  TopicNeed,
+} from "../api/types";
 
 // Everything to study, in one place, ordered by what your own search says.
 //
@@ -189,29 +196,93 @@ export function StudyPage() {
         </div>
         <div className="space-y-1.5">
           {visiblePatterns.map((p) => (
-            <div key={p.slug} className="flex items-baseline gap-2 text-xs flex-wrap">
-              <span
-                className={`font-600 ${
-                  p.is_weak ? "text-beacon-700" : p.is_untouched ? "text-navy-400" : "text-navy-800"
-                }`}
-              >
-                {p.name}
-              </span>
-              <span className="text-2xs text-navy-500">{p.statement}</span>
-              {p.resources[0] && (
-                <a
-                  href={p.resources[0].url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-2xs text-navy-400 hover:text-beacon-700 ml-auto"
-                >
-                  {p.resources[0].label} ↗
-                </a>
-              )}
-            </div>
+            <PatternRow key={p.slug} pattern={p} busy={busy} onLog={log} />
           ))}
         </div>
       </section>
+    </div>
+  );
+}
+
+// A weak pattern used to be a dead end: the record said "3 attempts, 1 clean"
+// and offered no way to the problems that would change it. The problems were in
+// the catalogue and served by the API; nothing on the page asked for them.
+function PatternRow({
+  pattern: p,
+  busy,
+  onLog,
+}: {
+  pattern: PatternRecord;
+  busy: string | null;
+  onLog: (slug: string, outcome: AttemptOutcome) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [problems, setProblems] = useState<StudyProblem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    if (next && problems === null) {
+      api
+        .patternProblems(p.slug)
+        .then(setProblems)
+        .catch((e) => setError(String((e as Error).message ?? e)));
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex items-baseline gap-2 text-xs flex-wrap">
+        <button
+          onClick={toggle}
+          aria-expanded={open}
+          className={`font-600 text-left hover:underline decoration-dotted underline-offset-2 ${
+            p.is_weak ? "text-beacon-700" : p.is_untouched ? "text-navy-400" : "text-navy-800"
+          }`}
+        >
+          {p.name}
+        </button>
+        <span className="text-2xs text-navy-500">{p.statement}</span>
+        {p.resources[0] && (
+          <a
+            href={p.resources[0].url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-2xs text-navy-400 hover:text-beacon-700 ml-auto"
+          >
+            {p.resources[0].label} ↗
+          </a>
+        )}
+      </div>
+      {open && (
+        <div className="mt-1.5 mb-2 ml-3 space-y-1.5">
+          {error && (
+            <p className="text-2xs text-bad" role="alert">
+              {error}
+            </p>
+          )}
+          {!error && problems === null && (
+            <p className="text-2xs text-navy-400">Loading problems…</p>
+          )}
+          {problems?.length === 0 && (
+            <p className="text-2xs text-navy-400">No problems catalogued for this pattern yet.</p>
+          )}
+          {problems?.map((problem) => (
+            <SuggestionRow
+              key={problem.slug}
+              suggestion={{
+                problem,
+                pattern_slug: p.slug,
+                pattern_name: problem.is_core ? "core" : "",
+                reason: "",
+              }}
+              busy={busy === problem.slug}
+              onLog={onLog}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -240,9 +311,9 @@ function SuggestionRow({
         <span className={`text-2xs ${DIFFICULTY_COLOR[problem.difficulty]}`}>
           {problem.difficulty}
         </span>
-        <span className="text-2xs text-navy-400">{pattern_name}</span>
+        {pattern_name && <span className="text-2xs text-navy-400">{pattern_name}</span>}
       </div>
-      <p className="text-2xs text-navy-500 mt-0.5 leading-relaxed">{reason}</p>
+      {reason && <p className="text-2xs text-navy-500 mt-0.5 leading-relaxed">{reason}</p>}
       <div className="flex flex-wrap gap-1 mt-1">
         {OUTCOMES.map((o) => (
           <button
