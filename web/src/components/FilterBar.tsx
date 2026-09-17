@@ -22,6 +22,10 @@ export interface Filters {
   postedWithinDays: number | null;
   search: string;
   withDescriptionOnly: boolean;
+  /** "Within N miles of here". A state box cannot ask this: Round Rock is the
+   *  same search as Austin and Houston is four hours away in the same state. */
+  near: string;
+  withinMiles: number | null;
 }
 
 export const EMPTY_FILTERS: Filters = {
@@ -34,7 +38,11 @@ export const EMPTY_FILTERS: Filters = {
   postedWithinDays: null,
   search: "",
   withDescriptionOnly: false,
+  near: "",
+  withinMiles: null,
 };
+
+export const RADIUS_CHOICES = [25, 50, 100, 200] as const;
 
 export const ROLES: RoleFamily[] = [
   "swe",
@@ -120,7 +128,8 @@ export function FilterBar({
     filters.remoteOnly ||
     filters.postedWithinDays !== null ||
     filters.search !== "" ||
-    filters.withDescriptionOnly;
+    filters.withDescriptionOnly ||
+    (filters.near !== "" && filters.withinMiles !== null);
 
   return (
     <div className="space-y-2">
@@ -181,6 +190,12 @@ export function FilterBar({
           Remote
         </button>
         <StateInput value={filters.states} onCommit={(v) => set("states", v)} />
+
+        <NearInput
+          near={filters.near}
+          withinMiles={filters.withinMiles}
+          onChange={(near, withinMiles) => onChange({ ...filters, near, withinMiles })}
+        />
 
         <Divider />
 
@@ -262,6 +277,44 @@ function SearchInput({ value, onCommit }: { value: string; onCommit: (v: string)
       className="text-2xs bg-white border border-navy-200 rounded px-2 py-1 w-40 text-navy-700
                  placeholder:text-navy-300 hover:border-navy-300 focus:border-beacon-500 outline-none"
     />
+  );
+}
+
+// "Within 200 miles of Austin, TX". Only applies once both halves are set, so
+// typing a city does not silently filter on a default radius nobody chose.
+function NearInput({
+  near,
+  withinMiles,
+  onChange,
+}: {
+  near: string;
+  withinMiles: number | null;
+  onChange: (near: string, withinMiles: number | null) => void;
+}) {
+  const [draft, setDraft] = useDebouncedCommit(near, (v) => onChange(v, withinMiles));
+  return (
+    <span className="inline-flex items-center gap-1">
+      <input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        placeholder="near Austin, TX"
+        aria-label="Show postings near this place"
+        className="text-2xs bg-white border border-navy-200 rounded px-2 py-1 w-28 text-navy-700
+                   placeholder:text-navy-300 outline-none hover:border-navy-300
+                   focus:border-beacon-500"
+      />
+      {RADIUS_CHOICES.map((miles) => (
+        <button
+          key={miles}
+          className={withinMiles === miles ? "btn-filter-on" : "btn-filter"}
+          disabled={draft.trim() === ""}
+          onClick={() => onChange(draft, withinMiles === miles ? null : miles)}
+          title={`Within ${miles} miles. Postings whose location cannot be read are not shown.`}
+        >
+          {miles}mi
+        </button>
+      ))}
+    </span>
   );
 }
 

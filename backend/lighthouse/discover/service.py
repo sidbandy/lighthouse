@@ -12,11 +12,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, Text, func, or_, select
+from sqlalchemy import cast as sa_cast
+from sqlalchemy import false as sa_false
+from sqlalchemy.dialects.postgresql import ARRAY as PgArray
 from sqlalchemy.orm import Session, selectinload
 
 from ..core.models import Company, Posting, PostingSource, Season, SourceHealth
 from ..ingest.seasons import Cycle, applyable_cycles
+from . import geo
 from .ghost import assess
 from .schemas import (
     BriefFactOut,
@@ -56,6 +60,11 @@ class PostingFilters:
     # `posted_at` is often missing and often wrong, and a posting that appeared
     # on a new feed today is new to the operator whatever date it carries.
     first_seen_after: datetime | None = None
+    # "Within 200 miles of Austin, TX". A state box cannot ask this: Round Rock
+    # and San Antonio are the same search, and Houston is four hours away in the
+    # same state. Both must be set for the filter to apply.
+    near: str | None = None
+    within_miles: int | None = None
 
     limit: int = 50
     offset: int = 0
@@ -78,7 +87,23 @@ def _cycle_predicate(cycles: list[Cycle]):
     return or_(*[(Posting.season == c.season) & (Posting.term_year == c.year) for c in cycles])
 
 
-def _apply_filters(stmt: Select, filters: PostingFilters, today: date) -> Select:
+def _radius_labels(session: Session, origin: str, miles: int) -> list[str]:
+    """The location labels in the table that sit within ``miles`` of ``origin``.
+
+    Resolved against the labels actually present rather than a list of expected
+    spellings, so "San Francisco" and "San Francisco, CA" both count. Unknown
+    labels are excluded: a radius is a claim about distance, and a posting whose
+    location cannot be read has no distance to check.
+    """
+    labels = session.scalars(
+        select(func.distinct(func.unnest(Posting.location_labels)))
+    ).all()
+    return geo.labels_within(origin, miles, labels)
+
+
+def _apply_filters(
+    stmt: Select, filters: PostingFilters, today: date, *, session: Session | None = None
+) -> Select:
     if filters.active_only:
         stmt = stmt.where(Posting.is_active.is_(True))
     if filters.remote_only:
@@ -125,6 +150,20 @@ def _apply_filters(stmt: Select, filters: PostingFilters, today: date) -> Select
     if filters.first_seen_after is not None:
         stmt = stmt.where(Posting.first_seen_at > filters.first_seen_after)
 
+    if session is not None and filters.near and filters.within_miles:
+        near = _radius_labels(session, filters.near, filters.within_miles)
+        # No resolvable label within range means no posting qualifies. Saying so
+        # with an impossible clause is honest; widening to everything would be a
+        # filter that silently stopped filtering.
+        # `&&` (array overlap) with an explicit cast: the column is a generic
+        # ARRAY, whose comparator has no overlap() -- that lives on the
+        # PostgreSQL type.
+        stmt = stmt.where(
+            Posting.location_labels.op("&&")(sa_cast(near, PgArray(Text)))
+            if near
+            else sa_false()
+        )
+
     if filters.search:
         pattern = f"%{filters.search.strip()}%"
         stmt = stmt.where(or_(Posting.title.ilike(pattern), Company.name.ilike(pattern)))
@@ -139,13 +178,14 @@ def list_postings(
     today = today or datetime.now(UTC).date()
 
     base = select(Posting).join(Company, Company.id == Posting.company_id)
-    filtered = _apply_filters(base, filters, today)
+    filtered = _apply_filters(base, filters, today, session=session)
 
     total = session.scalar(
         _apply_filters(
             select(func.count(Posting.id)).join(Company, Company.id == Posting.company_id),
             filters,
             today,
+            session=session,
         )
     )
 

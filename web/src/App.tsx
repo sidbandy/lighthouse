@@ -85,6 +85,8 @@ function Discover() {
         search: filters.search.trim() || undefined,
         remote_only: filters.remoteOnly || undefined,
         posted_within_days: filters.postedWithinDays ?? undefined,
+        near: filters.near.trim() && filters.withinMiles ? filters.near.trim() : undefined,
+        within_miles: filters.near.trim() && filters.withinMiles ? filters.withinMiles : undefined,
         with_description_only: filters.withDescriptionOnly,
         per_lane: perLane,
       })

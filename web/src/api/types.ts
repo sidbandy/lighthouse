@@ -468,6 +468,9 @@ export interface DiscoverParams {
   remote_only?: boolean;
   posted_within_days?: number;
   with_description_only?: boolean;
+  /** Both required together: a place to measure from, and how far. */
+  near?: string;
+  within_miles?: number;
   per_lane?: number;
 }
 

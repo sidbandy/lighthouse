@@ -69,6 +69,13 @@ def list_postings(
         default=True, description="Only cycles that have not already started."
     ),
     posted_within_days: int | None = Query(default=None, ge=1, le=365),
+    near: str | None = Query(
+        default=None,
+        description="A place to measure from, e.g. 'Austin, TX'. Needs within_miles. "
+        "Postings whose location cannot be resolved are not matched: a radius is a "
+        "claim about distance, and an unreadable location has none to check.",
+    ),
+    within_miles: int | None = Query(default=None, ge=5, le=3000),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     today: date | None = Query(default=None, description="Override 'today' for testing."),
@@ -87,6 +94,8 @@ def list_postings(
         include_unknown_term=include_unknown_term,
         applyable_only=applyable_only,
         posted_within_days=posted_within_days,
+        near=near,
+        within_miles=within_miles,
         limit=limit,
         offset=offset,
     )
@@ -106,6 +115,13 @@ def discover(
     search: str | None = None,
     remote_only: bool = False,
     posted_within_days: int | None = Query(default=None, ge=1, le=365),
+    near: str | None = Query(
+        default=None,
+        description="A place to measure from, e.g. 'Austin, TX'. Needs within_miles. "
+        "Postings whose location cannot be resolved are not matched: a radius is a "
+        "claim about distance, and an unreadable location has none to check.",
+    ),
+    within_miles: int | None = Query(default=None, ge=5, le=3000),
     with_description_only: bool = Query(
         default=False,
         description="Only postings carrying a description, so match scores rest on real evidence.",
@@ -127,6 +143,8 @@ def discover(
         search=search,
         remote_only=remote_only,
         posted_within_days=posted_within_days,
+        near=near,
+        within_miles=within_miles,
         with_description_only=with_description_only,
     )
     buckets = ranking.three_lane_view(session, filters, per_lane=per_lane, today=today)

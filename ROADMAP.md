@@ -318,6 +318,20 @@ gap in the ingest layer.
 
 ## M2.7 Radius filtering (spec §2.5)
 
+**Done, 17 Sep 2026.** "near Austin, TX" plus a radius button, resolved against a
+static table of the places that actually appear in postings — no API, no dependency.
+Matching is done over the labels present in the table rather than a guessed list of
+spellings, so "San Francisco" and "San Francisco, CA" both count. Austin at 200 miles
+picks up Dallas, Fort Worth, Houston and Irving; New York at 50 picks up Hoboken,
+Jersey City, Princeton and Stamford.
+
+A posting whose location cannot be resolved is never matched: a radius is a claim
+about distance, and an unreadable location has none to check. The first version
+guessed, and "Austin, MN", "Austin, CA", "Berkeley, MO" and "Brooklyn, OH" all matched
+their famous namesakes on live data — a stated state that does not match now refuses
+outright. Namesakes are held in the table (Portland ME, Columbus GA, Kansas City KS)
+so a bare name refuses rather than resolving to the famous one.
+
 "Within 200 miles of Austin" via a static US city lat/long table, no API. The current
 filter set offers a state box only, which for someone targeting both Austin and Chicago
 is not the same question.
