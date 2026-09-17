@@ -29,12 +29,61 @@ def session():
     connection = engine.connect()
     transaction = connection.begin()
     sess = Session(bind=connection)
+    # The market index is cached per process and keyed on posting counts. A
+    # fixture market inside a rolled-back transaction must never be served to,
+    # or from, another test.
+    coverage._cache = coverage._MarketCache()
     try:
         yield sess
     finally:
         sess.close()
         transaction.rollback()
         connection.close()
+        coverage._cache = coverage._MarketCache()
+
+
+ENGINEERING_TEXT = (
+    "Build backend services in Python and C++. Deploy with Kubernetes and Docker, "
+    "write SQL, design distributed systems, debug electrical engineering test rigs."
+)
+DESIGN_TEXT = (
+    "Create Figma prototypes, run user research and usability testing, iterate on "
+    "wireframes with product managers, champion accessibility across the design system."
+)
+
+
+@pytest.fixture
+def market(session):
+    """A small market of our own, so these tests measure a known shape.
+
+    They used to measure the live posting table, which made them pass or fail
+    depending on what the last ingest brought in and meant the whole suite had
+    to run against the real database. Engineering outnumbers design here the
+    way it does in the real Tier 3 feeds, which is the skew these tests exist
+    to catch.
+    """
+    from lighthouse.core.models import Company, Posting
+
+    company = Company(name=f"Fixture {uuid.uuid4().hex[:8]}",
+                      canonical_name=f"fixture {uuid.uuid4().hex[:8]}")
+    session.add(company)
+    session.flush()
+
+    def add(n, family, title, text):
+        for _ in range(n):
+            slug = uuid.uuid4().hex[:12]
+            session.add(Posting(
+                company_id=company.id, title=title, normalized_title=title.lower(),
+                url=f"https://ex.test/{slug}", canonical_url=f"https://ex.test/{slug}",
+                description=text, description_available=True, is_active=True,
+                role_family=family,
+            ))
+
+    add(40, "swe", "Software Engineer Intern", ENGINEERING_TEXT)
+    add(8, "design", "Product Design Intern", DESIGN_TEXT)
+    add(4, "product", "Product Manager Intern", DESIGN_TEXT)
+    session.flush()
+    return company
 
 
 def _corpus(session, user_id, facts):
@@ -75,7 +124,7 @@ class TestMajorToRoleFamilies:
         """A wrong guess silently scopes someone to the wrong market."""
         assert role_families_for("Underwater Basket Weaving") == []
 
-    def test_no_families_means_the_whole_market(self, session):
+    def test_no_families_means_the_whole_market(self, session, market):
         """Someone with no profile still gets a usable page."""
         user = uuid.uuid4()
         _corpus(session, user, DESIGN)
@@ -85,7 +134,7 @@ class TestMajorToRoleFamilies:
 
 
 class TestScopedCoverage:
-    def test_the_basis_says_which_slice_it_measured(self, session):
+    def test_the_basis_says_which_slice_it_measured(self, session, market):
         user = uuid.uuid4()
         _corpus(session, user, DESIGN)
         report = coverage.corpus_coverage(
@@ -94,7 +143,7 @@ class TestScopedCoverage:
         assert "design" in report.basis()
         assert str(report.sample_size) in report.basis()
 
-    def test_a_designer_is_not_told_to_learn_c_plus_plus(self, session):
+    def test_a_designer_is_not_told_to_learn_c_plus_plus(self, session, market):
         """The exact live failure this module exists for."""
         user = uuid.uuid4()
         _corpus(session, user, DESIGN)
@@ -110,7 +159,7 @@ class TestScopedCoverage:
         assert wide_gaps != scoped_gaps
         assert scoped.sample_size < wide.sample_size
 
-    def test_scoping_measures_against_fewer_but_relevant_postings(self, session):
+    def test_scoping_measures_against_fewer_but_relevant_postings(self, session, market):
         user = uuid.uuid4()
         _corpus(session, user, FINANCE)
         scoped = coverage.corpus_coverage(
@@ -122,7 +171,7 @@ class TestScopedCoverage:
         if scoped.sample_size:
             assert scoped.reached / scoped.sample_size >= wide.reached / max(wide.sample_size, 1)
 
-    def test_a_small_slice_says_it_is_small(self, session):
+    def test_a_small_slice_says_it_is_small(self, session, market):
         """Twenty postings in one family is a real answer, and it has to carry
         its own caveat rather than reading like a market-wide finding."""
         user = uuid.uuid4()

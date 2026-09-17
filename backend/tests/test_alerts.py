@@ -21,12 +21,9 @@ from lighthouse.alerts import delivery, message, selection, service
 from lighthouse.core.db import engine
 from lighthouse.core.models import Company, IngestRun, Posting, Season
 
-# The clock sits deliberately ahead of every real row. conftest pins the suite
-# to the same database that holds the live posting table, and these functions
-# query postings globally -- correctly, since postings are shared rather than
-# per-operator. Running the window in the future is what keeps 30,000 real rows
-# out of the assertions. Properly fixed by pointing tests at a scratch database
-# (roadmap M11.1); until then, this is the isolation.
+# The clock sits ahead of today. This was isolation from the live posting table
+# back when the suite ran against it; the suite now has its own database, so it
+# is belt and braces rather than load-bearing.
 TODAY = date(2027, 1, 15)
 NOW = datetime(2027, 1, 15, 12, 0, tzinfo=UTC)
 LAST_RUN = NOW - timedelta(hours=12)

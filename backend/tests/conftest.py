@@ -9,13 +9,66 @@ enough that it should not be possible by accident.
 This must happen before ``lighthouse.core.db`` is imported, since the engine is
 created at module import from the cached settings. pytest loads conftest first,
 so setting the environment here is early enough.
+
+**The suite runs against its own database, `lighthouse_test`, not the real one.**
+It used to default to `lighthouse` -- the same database holding every ingested
+posting. Isolation then rested on each test remembering to roll back, request-
+level tests committed real rows, and tests that queried postings globally kept
+asserting against 30,000 live rows. Only three tests genuinely needed market
+data, and they now seed their own.
+
+The test database provisions itself: created if missing, pgvector enabled, and
+migrated to head at the start of every run. The upgrade is a no-op when current,
+and it is what stops the next migration from breaking the suite with a missing
+column on a database nobody remembered to upgrade.
 """
 
 import os
 
-os.environ["LIGHTHOUSE_DATABASE_URL"] = os.environ.get(
-    "LIGHTHOUSE_TEST_DATABASE_URL", "postgresql+psycopg://localhost/lighthouse"
+TEST_DATABASE_URL = os.environ.get(
+    "LIGHTHOUSE_TEST_DATABASE_URL", "postgresql+psycopg://localhost/lighthouse_test"
 )
+os.environ["LIGHTHOUSE_DATABASE_URL"] = TEST_DATABASE_URL
+
+
+def _provision_test_database(url: str) -> None:
+    """Create and migrate the test database. Refuses to touch anything else."""
+    from pathlib import Path
+
+    import psycopg
+    from sqlalchemy.engine import make_url
+
+    parsed = make_url(url)
+    name = parsed.database or ""
+    if "test" not in name:
+        # The whole point is not to run against real data. A misconfigured
+        # override pointing the suite at a real database stops here, loudly.
+        raise RuntimeError(
+            f"refusing to run the test suite against {name!r}: the database name "
+            "must contain 'test'. Set LIGHTHOUSE_TEST_DATABASE_URL to a scratch database."
+        )
+
+    admin = parsed.set(database="postgres").render_as_string(hide_password=False)
+    admin = admin.replace("postgresql+psycopg://", "postgresql://")
+    with psycopg.connect(admin, autocommit=True) as conn:
+        exists = conn.execute("select 1 from pg_database where datname = %s", (name,)).fetchone()
+        if not exists:
+            conn.execute(f'create database "{name}"')
+
+    target = url.replace("postgresql+psycopg://", "postgresql://")
+    with psycopg.connect(target, autocommit=True) as conn:
+        conn.execute("create extension if not exists vector")
+
+    from alembic import command
+    from alembic.config import Config
+
+    backend = Path(__file__).resolve().parents[1]
+    config = Config(str(backend / "alembic.ini"))
+    config.set_main_option("script_location", str(backend / "alembic"))
+    command.upgrade(config, "head")
+
+
+_provision_test_database(TEST_DATABASE_URL)
 
 import uuid  # noqa: E402
 

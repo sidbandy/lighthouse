@@ -8,9 +8,7 @@ exactly one cycle. So `historical_opening` is written and refuses, and the
 answerable question ("am I late for this cycle") is answered instead.
 
 These tests are mostly about the refusals, and about the three ways of
-inventing an opening date that were tried and rejected. The clock sits ahead of
-every real row because conftest pins the suite to the live posting table
-(roadmap M11.1)."""
+inventing an opening date that were tried and rejected."""
 
 from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
