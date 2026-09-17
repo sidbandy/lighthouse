@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { api } from "../api/client";
 import type { CycleCount, SourceHealth } from "../api/types";
+import { announcePostingsRefreshed } from "../lib/events";
 import { RefreshButton } from "./RefreshButton";
 import { SourcePanel } from "./SourcePanel";
 
@@ -41,7 +42,7 @@ const NAV: { to: string; label: string }[] = [
   { to: "/resume", label: "Résumé check" },
 ];
 
-export function Header({ onRefreshed }: { onRefreshed?: () => void }) {
+export function Header() {
   const [cycles, setCycles] = useState<CycleCount[]>([]);
   const [health, setHealth] = useState<SourceHealth[]>([]);
   const [showSources, setShowSources] = useState(false);
@@ -142,7 +143,7 @@ export function Header({ onRefreshed }: { onRefreshed?: () => void }) {
 
         {onDiscover && (
           <div className="hidden lg:block">
-            <RefreshButton onFinished={onRefreshed ?? (() => {})} />
+            <RefreshButton onFinished={announcePostingsRefreshed} />
           </div>
         )}
 
@@ -213,7 +214,7 @@ export function Header({ onRefreshed }: { onRefreshed?: () => void }) {
           {onDiscover && (
             <div className="mt-3 pt-3 border-t border-white/10 space-y-2.5">
               <div className="flex flex-wrap gap-1.5">{cycleChips}</div>
-              <RefreshButton onFinished={onRefreshed ?? (() => {})} />
+              <RefreshButton onFinished={announcePostingsRefreshed} />
             </div>
           )}
 

@@ -899,6 +899,15 @@ and form errors are `role="alert"`.
 
 ## M10.4 Layout route
 
+**Done, 17 Sep 2026.** One layout route renders the header; pages render into its
+outlet. Measured across ten nav clicks: the header's two endpoints went from 20
+requests to 4 (the remaining double fetch is React StrictMode in development only).
+The refresh button's polling and any open source panel or mobile menu now survive
+navigation. Discover used to hand the header its reload callback as a prop; with
+the header no longer inside Discover, a finished refresh is a window event Discover
+subscribes to, checked in a browser to reload the lanes and to leave no listener
+behind on other pages.
+
 `Header` renders inside each route element rather than as a layout route, so it remounts
 and refetches `/api/cycles` and `/api/sources/health` on every navigation. Roughly 14
 redundant requests per normal session.

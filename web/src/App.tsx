@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, Outlet, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { api } from "./api/client";
 import type { LaneBucket } from "./api/types";
 import { BriefingPage } from "./components/BriefingPage";
 import { CorpusPage } from "./components/CorpusPage";
 import { LoadError } from "./components/LoadError";
+import { POSTINGS_REFRESHED } from "./lib/events";
 import { EMPTY_FILTERS, FilterBar, parseStates, type Filters } from "./components/FilterBar";
 import { Header } from "./components/Header";
 import { LaneColumn } from "./components/LaneColumn";
@@ -24,74 +25,34 @@ import { TrackBoard } from "./components/TrackBoard";
 // about a screen; the market behind it is thousands.
 const PER_LANE_STEP = 20;
 
+// The header is rendered once, by a layout route, rather than inside every page.
+// It used to be part of each route's element, so every navigation unmounted and
+// remounted it: /api/cycles and /api/sources/health were refetched on every click
+// (20 requests across 10 navigations, measured), the refresh button's polling
+// restarted, and an open source panel or mobile menu was thrown away.
+function Layout() {
+  return (
+    <>
+      <Header />
+      <Outlet />
+    </>
+  );
+}
+
 export default function App() {
   return (
     <div className="min-h-full flex flex-col">
       <Routes>
-        <Route path="/discover/:postingId?" element={<Discover />} />
-        <Route
-          path="/applications"
-          element={
-            <>
-              <Header />
-              <TrackBoard />
-            </>
-          }
-        />
-        <Route
-          path="/network"
-          element={
-            <>
-              <Header />
-              <NetworkPage />
-            </>
-          }
-        />
-        <Route
-          path="/study"
-          element={
-            <>
-              <Header />
-              <StudyPage />
-            </>
-          }
-        />
-        <Route
-          path="/practice"
-          element={
-            <>
-              <Header />
-              <PracticePage />
-            </>
-          }
-        />
-        <Route
-          path="/corpus"
-          element={
-            <>
-              <Header />
-              <CorpusPage />
-            </>
-          }
-        />
-        <Route
-          path="/resume"
-          element={
-            <>
-              <Header />
-              <ResumeCheck />
-            </>
-          }
-        />
-        <Route
-          path="/week"
-          element={
-            <>
-              <Header />
-              <BriefingPage />
-            </>
-          }
-        />
+        <Route element={<Layout />}>
+          <Route path="/discover/:postingId?" element={<Discover />} />
+          <Route path="/applications" element={<TrackBoard />} />
+          <Route path="/network" element={<NetworkPage />} />
+          <Route path="/study" element={<StudyPage />} />
+          <Route path="/practice" element={<PracticePage />} />
+          <Route path="/corpus" element={<CorpusPage />} />
+          <Route path="/resume" element={<ResumeCheck />} />
+          <Route path="/week" element={<BriefingPage />} />
+        </Route>
         <Route path="*" element={<Navigate to="/discover" replace />} />
       </Routes>
     </div>
@@ -134,6 +95,16 @@ function Discover() {
 
   useEffect(() => load(), [load]);
 
+  // The header no longer belongs to this page, so a finished refresh reaches the
+  // lanes as an event rather than a prop.
+  useEffect(() => {
+    // Wrapped, not passed directly: the listener receives the Event, and a
+    // load() that ever grows an optional argument would silently get it.
+    const reload = () => load();
+    window.addEventListener(POSTINGS_REFRESHED, reload);
+    return () => window.removeEventListener(POSTINGS_REFRESHED, reload);
+  }, [load]);
+
   // A new query starts from the top again.
   useEffect(() => setPerLane(PER_LANE_STEP), [filters]);
 
@@ -147,8 +118,6 @@ function Discover() {
 
   return (
     <>
-      <Header onRefreshed={load} />
-
       <div className="px-6 py-4 border-b border-navy-200/60">
         <FilterBar filters={filters} onChange={setFilters} />
       </div>
