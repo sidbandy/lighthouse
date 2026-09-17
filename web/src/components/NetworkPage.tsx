@@ -8,6 +8,7 @@ import type {
   ReferralReport,
 } from "../api/types";
 import { atMidday, today } from "../lib/dates";
+import { ContactForm } from "./ContactForm";
 import { ContactPaste } from "./ContactPaste";
 import { DraftPanel } from "./DraftPanel";
 
@@ -39,7 +40,8 @@ export function NetworkPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [drafting, setDrafting] = useState<{ contact: Contact; kind: string } | null>(null);
-  const [adding, setAdding] = useState(false);
+  // One person met at a fair, or a pasted list from an alumni search.
+  const [adding, setAdding] = useState<null | "one" | "paste">(null);
 
   const load = useCallback(async () => {
     try {
@@ -102,18 +104,41 @@ export function NetworkPage() {
             {overview.note}
           </p>
         </div>
-        <button onClick={() => setAdding((v) => !v)} className="btn-toggle text-xs shrink-0">
-          {adding ? "Close" : "Add contacts"}
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            onClick={() => setAdding((v) => (v === "one" ? null : "one"))}
+            aria-pressed={adding === "one"}
+            className="btn-toggle text-xs"
+          >
+            Add one person
+          </button>
+          <button
+            onClick={() => setAdding((v) => (v === "paste" ? null : "paste"))}
+            aria-pressed={adding === "paste"}
+            className="btn-toggle text-xs"
+          >
+            Paste a list
+          </button>
+        </div>
       </div>
 
       {error && <div className="card p-2.5 border-bad/30 bg-bad/5 text-xs text-bad">{error}</div>}
 
-      {adding && (
+      {adding === "one" && (
+        <ContactForm
+          onCancel={() => setAdding(null)}
+          onSaved={async () => {
+            setAdding(null);
+            await load();
+          }}
+        />
+      )}
+
+      {adding === "paste" && (
         <ContactPaste
           school={overview.school}
           onSaved={async (n) => {
-            setAdding(false);
+            setAdding(null);
             await load();
             setError(null);
             if (n === 0) setError("Nothing was saved.");
@@ -200,6 +225,7 @@ export function NetworkPage() {
               onLog={log}
               onDelete={remove}
               onDraft={(kind) => setDrafting({ contact: c, kind })}
+              onEdited={load}
             />
           ))}
         </div>
@@ -226,14 +252,17 @@ function ContactRow({
   onLog,
   onDelete,
   onDraft,
+  onEdited,
 }: {
   contact: Contact;
   busy: boolean;
   onLog: (id: string, kind: InteractionKind, on: string, summary: string) => void;
   onDelete: (id: string) => void;
   onDraft: (kind: string) => void;
+  onEdited: () => void | Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [on, setOn] = useState(today());
   const [summary, setSummary] = useState("");
 
@@ -359,14 +388,33 @@ function ContactRow({
                 </button>
               ))}
               <button
+                onClick={() => setEditing((v) => !v)}
+                aria-pressed={editing}
+                disabled={busy}
+                className="text-2xs px-1.5 py-0.5 rounded text-navy-600 hover:text-beacon-700
+                           hover:bg-beacon-glow transition-colors ml-auto"
+              >
+                Edit
+              </button>
+              <button
                 onClick={() => onDelete(contact.id)}
                 disabled={busy}
                 className="text-2xs px-1.5 py-0.5 rounded text-navy-400 hover:text-bad
-                           hover:bg-bad/5 transition-colors ml-auto"
+                           hover:bg-bad/5 transition-colors"
               >
                 Remove
               </button>
             </div>
+            {editing && (
+              <ContactForm
+                contact={contact}
+                onCancel={() => setEditing(false)}
+                onSaved={async () => {
+                  setEditing(false);
+                  await onEdited();
+                }}
+              />
+            )}
           </div>
         </div>
       )}

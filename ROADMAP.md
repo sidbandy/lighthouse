@@ -636,6 +636,12 @@ they were rebuilding, not say "just checking in."
 
 ## M5.7 Single-contact add and edit
 
+**Done, 17 Sep 2026.** "Add one person" beside "Paste a list", and Edit on every
+contact, sharing one labelled form. The API already supported both; nothing in the
+UI called it. Tested at 390px with touch: add, edit prefilled and saved, a blank name
+blocked, remove, and the contact table back to empty afterwards. Strength stays the
+operator's own call and is never derived.
+
 `createContact` and `updateContact` are orphaned. Capture is paste-only, so meeting one
 person at a career fair has no path into the system.
 
