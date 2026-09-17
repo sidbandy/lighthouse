@@ -627,6 +627,20 @@ Built is 7 days, 14 days, stop, which is the cold-outreach row only. Three rows 
 
 ## M5.6 Conversation-memory follow-up drafts (spec §5.4)
 
+**Done, 17 Sep 2026.** Drafts read the contact's own interaction log: the most recent
+recorded topic (a conversation preferred over a message) and the real number of
+days since the operator last wrote. Thank-you, follow-up and update messages quote
+that topic in the operator's own words; the model is given the note and told never
+to invent anything else that was said. A figure from the note counts as grounded but
+never appears as corpus provenance.
+
+It also removed two claims the templates invented. Every thank-you said "The part
+about your team's work stuck with me" whether anything had, and every follow-up said
+"my note from a couple of weeks ago" about a note sent on any day. With no note the
+templates now say nothing about the conversation, and follow-ups state the real gap.
+The interaction field's placeholder had promised "a follow-up three weeks later reads
+this" before this existed; it is true now.
+
 `drafts.py` produces cold outreach grounded in a posting hook and corpus facts.
 Follow-up drafting grounded in what was actually discussed is unbuilt, and
 `contact_interactions.summary` already exists to feed it. The spec identifies this as

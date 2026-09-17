@@ -264,3 +264,98 @@ class TestOneClause:
         out = drafts._one_clause("word " * 80, max_chars=40)
 
         assert len(out) <= 41 and out.endswith("…") and not out[:-1].endswith(" ")
+
+
+class TestConversationMemory:
+    """A follow-up three weeks after a coffee chat should reference what was
+    actually discussed, from the operator's own log -- not 'just checking in',
+    and not a recollection the template made up."""
+
+    def _log(self, session, row, user_id, kind, summary, days_ago):
+        from datetime import UTC, datetime, timedelta
+
+        from lighthouse.network import contacts as contacts_service
+
+        contacts_service.log_interaction(
+            session,
+            row,
+            kind,
+            summary=summary,
+            occurred_at=datetime.now(UTC) - timedelta(days=days_ago),
+            user_id=user_id,
+        )
+        session.flush()
+        session.refresh(row)
+
+    def test_a_thank_you_quotes_what_was_discussed(self, session, user_id):
+        fact(session, user_id, "Ledger", "A finance tracker.")
+        row = contact(session, user_id)
+        topic = "the ingest pipeline they are rebuilding"
+        self._log(session, row, user_id, "conversation", topic, 1)
+
+        (draft,) = drafts.draft_messages(session, row, kind="thank_you", user_id=user_id)
+
+        assert topic in draft.body
+
+    def test_without_a_note_nothing_is_recalled(self, session, user_id):
+        """Every thank-you used to say 'The part about your team's work stuck
+        with me', whether or not anything had."""
+        fact(session, user_id, "Ledger", "A finance tracker.")
+
+        (draft,) = drafts.draft_messages(
+            session, contact(session, user_id), kind="thank_you", user_id=user_id
+        )
+
+        assert "stuck with me" not in draft.body
+        assert "talk about" not in draft.body
+
+    def test_a_follow_up_states_the_real_gap(self, session, user_id):
+        """It said 'a couple of weeks ago' about a note sent on any day."""
+        fact(session, user_id, "Ledger", "A finance tracker.")
+        row = contact(session, user_id)
+        self._log(session, row, user_id, "outreach", "", 9)
+
+        (draft,) = drafts.draft_messages(session, row, kind="follow_up", user_id=user_id)
+
+        assert "9 days ago" in draft.body
+        assert "couple of weeks" not in draft.body
+
+    def test_a_conversation_outranks_a_newer_message(self, session, user_id):
+        fact(session, user_id, "Ledger", "A finance tracker.")
+        row = contact(session, user_id)
+        self._log(session, row, user_id, "conversation", "their move to Rust services", 10)
+        self._log(session, row, user_id, "note", "sent my resume over", 2)
+
+        (draft,) = drafts.draft_messages(session, row, kind="update", user_id=user_id)
+
+        assert "their move to Rust services" in draft.body
+
+    def test_a_figure_from_the_note_is_grounded_but_not_a_corpus_fact(self, session, user_id):
+        """The note may be quoted, so a model repeating its number is not
+        fabrication. It is still not a corpus fact, so it is never provenance."""
+        mine = fact(session, user_id, "Ledger", "A finance tracker.")
+        row = contact(session, user_id)
+        self._log(session, row, user_id, "conversation", "their 40-person platform team", 3)
+        text = "Hi Priya — thanks for the chat about your 40-person platform team. Ledger next?"
+
+        (draft,) = drafts.draft_messages(
+            session, row, kind="thank_you", user_id=user_id, provider=Scripted(text)
+        )
+
+        assert draft.body == text, "not swapped for the template"
+        assert set(draft.source_fact_ids) == {mine.id}
+
+    def test_the_model_is_told_whether_there_is_a_note(self, session, user_id):
+        fact(session, user_id, "Ledger", "A finance tracker.")
+        row = contact(session, user_id)
+
+        without = drafts._prompt(
+            drafts.build_context(session, row, user_id=user_id), "thank_you", "direct"
+        )
+        self._log(session, row, user_id, "conversation", "latency budgets", 1)
+        with_note = drafts._prompt(
+            drafts.build_context(session, row, user_id=user_id), "thank_you", "direct"
+        )
+
+        assert "No note of any previous conversation" in without
+        assert "latency budgets" in with_note

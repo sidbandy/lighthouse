@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -51,6 +52,15 @@ class DraftContext:
     operator_name: str | None = None
     operator_school: str | None = None
     shares_school: bool = False
+    # What was actually discussed last time, in the operator's own words from the
+    # interaction log, and when. The thing that separates a follow-up that gets
+    # answered from "just checking in" -- and it is only ever quoted, never
+    # summarised into something the operator did not write.
+    last_discussed: str | None = None
+    last_discussed_on: date | None = None
+    # Days since the operator last sent something awaiting a reply. Real, so a
+    # follow-up never claims "a couple of weeks ago" about a note sent on Tuesday.
+    days_since_last_note: int | None = None
 
     @property
     def company(self) -> str:
@@ -155,18 +165,47 @@ def _company_hook(session: Session, contact: Contact) -> tuple[str | None, str |
     return hook, posting.url
 
 
+def _conversation_memory(
+    contact: Contact, *, today: date
+) -> tuple[str | None, date | None, int | None]:
+    """The last recorded topic, its date, and days since the last note sent.
+
+    Conversations are preferred over messages: what someone said on a call is
+    what a follow-up should reference. Falls back to the most recent logged
+    exchange that has a summary at all.
+    """
+    from . import contacts as contacts_service
+
+    state = contacts_service.fold(contact, list(contact.interactions or []))
+    with_summary = [e for e in state.timeline if (e.summary or "").strip()]
+    spoken = [e for e in with_summary if e.kind is contacts_service.Kind.CONVERSATION]
+    pick = max(spoken or with_summary, key=lambda e: e.occurred_at, default=None)
+
+    topic = _one_clause(pick.summary, max_chars=120) if pick else None
+    on = pick.occurred_at.astimezone(UTC).date() if pick else None
+    last_note = state.last_outbound_at
+    days = (today - last_note.astimezone(UTC).date()).days if last_note else None
+    return topic or None, on, days
+
+
 def build_context(
-    session: Session, contact: Contact, *, user_id: uuid.UUID | None = None
+    session: Session,
+    contact: Contact,
+    *,
+    user_id: uuid.UUID | None = None,
+    today: date | None = None,
 ) -> DraftContext:
     from ..core.config import get_settings
 
     uid = user_id or get_settings().operator_id
+    today = today or datetime.now(UTC).date()
     profile_row = session.scalar(select(OperatorProfile).where(OperatorProfile.user_id == uid))
     hook, evidence = _company_hook(session, contact)
     school = getattr(profile_row, "school", None)
     shares = bool(
         school and contact.school and school.strip().lower() == contact.school.strip().lower()
     )
+    topic, topic_on, days = _conversation_memory(contact, today=today)
     return DraftContext(
         contact=contact,
         facts=_pick_facts(session, contact, user_id=uid),
@@ -174,6 +213,9 @@ def build_context(
         hook_evidence=evidence,
         operator_school=school,
         shares_school=shares,
+        last_discussed=topic,
+        last_discussed_on=topic_on,
+        days_since_last_note=days,
     )
 
 
@@ -223,26 +265,44 @@ def _rule_based_body(context: DraftContext, kind: str, variant: str) -> str:
     detail = _one_clause(fact.body) if fact else ""
     about_me = f"{claim} — {detail}." if detail else f"{claim}."
 
+    # What was discussed, quoted from the operator's own log. Without a note the
+    # templates say nothing about the conversation rather than inventing a
+    # recollection: "the part about your team's work stuck with me" was written
+    # into every thank-you whether or not anything had.
+    topic = context.last_discussed
+
     if kind == "thank_you":
+        talked = f"Thanks for taking the time to talk about {topic}." if topic else (
+            "Thanks for taking the time to talk."
+        )
         return (
             f"{_opening(context, kind)}\n\n"
-            f"Thanks for taking the time to talk. The part about your team's work stuck with me, "
-            f"and it lines up with what I've been building: {about_me}\n\n"
+            f"{talked} It connects to what I've been building: {about_me}\n\n"
             f"I'll keep you posted on how the search goes. Thanks again."
         )
 
     if kind == "follow_up":
+        days = context.days_since_last_note
+        # The real gap, not "a couple of weeks", which the template used to say
+        # about a note sent four days or two months earlier.
+        when = (
+            f"my note from {days} days ago"
+            if days is not None and days > 1
+            else "my earlier note"
+        )
+        recall = f" Last time we talked about {topic}." if topic else ""
         return (
             f"{_opening(context, kind)}\n\n"
-            f"Following up on my note from a couple of weeks ago — no worries if it's a busy "
-            f"stretch. Still very interested in {context.company}. For context: {about_me}\n\n"
+            f"Following up on {when} — no worries if it's a busy stretch.{recall} "
+            f"Still very interested in {context.company}. For context: {about_me}\n\n"
             f"Happy to keep it to fifteen minutes if you have any time."
         )
 
     if kind == "update":
+        since = f" since we talked about {topic}" if topic else " since we spoke"
         return (
             f"{_opening(context, kind)}\n\n"
-            f"Wanted to send a quick update since we spoke: {about_me}\n\n"
+            f"Wanted to send a quick update{since}: {about_me}\n\n"
             f"Hope things are going well on your side."
         )
 
@@ -273,6 +333,9 @@ def _rule_based_body(context: DraftContext, kind: str, variant: str) -> str:
 
 _VARIANTS = ("direct", "curious")
 
+# Stable id for the conversation note when it is passed as a grounding source.
+_NOTE_ID = uuid.UUID("00000000-0000-4000-8000-00000000c0de")
+
 _SYSTEM = f"""You draft short outreach messages for a student's job search.
 
 Hard rules:
@@ -283,6 +346,8 @@ Hard rules:
   given. Never invent, embellish or round a number.
 - No superlatives about the company. No "world-class", "amazing", "innovative".
 - End with a low-friction ask: a short call. Never ask for a referral first contact.
+- If a note of the last conversation is given, reference that topic. Never invent
+  anything else that was said, and never describe how the conversation felt.
 - Plain sentences. No bullet points, no subject line in the body.
 """
 
@@ -296,7 +361,13 @@ def _prompt(context: DraftContext, kind: str, variant: str) -> str:
         f"Recipient: {context.contact.name}{role} at {context.company}.\n"
         f"Verifiable detail about their company: {context.company_hook or '(none available)'}\n"
         f"{alumni}"
-        f"Facts about the sender, use exactly one:\n{facts}\n"
+        + (
+            f"Last conversation, in the sender's own note ({context.last_discussed_on}): "
+            f"{context.last_discussed}\n"
+            if context.last_discussed
+            else "No note of any previous conversation.\n"
+        )
+        + f"Facts about the sender, use exactly one:\n{facts}\n"
     )
 
 
@@ -335,6 +406,15 @@ def draft_messages(
             "experience on My corpus first."
         )
 
+    # The operator's own conversation note is something the draft may quote, so a
+    # figure from it is supported. It is not a corpus fact, so it never appears in
+    # source_fact_ids.
+    grounding_sources = list(context.facts)
+    if context.last_discussed:
+        grounding_sources.append(
+            llm.SourceFact(fact_id=_NOTE_ID, title="Last conversation", body=context.last_discussed)
+        )
+
     drafts: list[Draft] = []
     seen_bodies: set[str] = set()
     for variant in _VARIANTS:
@@ -346,7 +426,7 @@ def draft_messages(
 
         completion = llm.complete(
             conversation,
-            sources=context.facts,
+            sources=grounding_sources,
             require_grounding=True,
             provider=provider,
         )
@@ -366,7 +446,7 @@ def draft_messages(
             # described a figure that was no longer in the message.
             provider_name = llm.Provider.RULE_BASED.value
             is_fallback = True
-            grounding = llm.verify_grounding(body, context.facts)
+            grounding = llm.verify_grounding(body, grounding_sources)
         words = len(body.split())
         if words > MAX_WORDS:
             warnings.append(
