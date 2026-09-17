@@ -931,6 +931,24 @@ error (500): <detail>". GET failures now use the same `detail()` parsing as writ
 
 ## M10.6 Copy fixes
 
+**Done, 17 Sep 2026.** "90 sources" became "90/105 sources" on 5 Sep.
+
+`united` was real and the smallest part of it: location boilerplate was producing
+`unit`, `stat`, `austin`, `texa`, `york`, `francisco`, `bay`, all counted as match
+evidence. Place names are now stripped as whole phrases before tokenising. Not as
+stems, which was the trap: `unit` is also the stem of "unit testing" and `stat` of
+"statistics", so stopwording those would have deleted real skills from every score.
+Single-word places were checked against the technical and domain vocabularies for
+collisions; Phoenix (an Elixir framework) and Mobile (a skill) are left out on
+purpose. Measured on 500 real descriptions: postings with a place name in their top
+15 terms went from 16 to 3, and the remaining three are all "area", which is an
+ordinary word.
+
+Evidence snippets sliced raw characters; a stored one read "Start Date: November
+2026 WHAT TO EXP". They now widen to word boundaries, capped so one huge token
+cannot balloon a quote, and mark each cut with an ellipsis. Already-stored evidence
+refreshes on the next ingest.
+
 - "90 sources" reads as a total when it is a healthy count out of 105
 - Term-evidence snippets truncate mid-word. A quoted provenance string should end on a word
   or sentence boundary

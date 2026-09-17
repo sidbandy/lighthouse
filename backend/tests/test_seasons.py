@@ -84,3 +84,44 @@ class TestNextCycleOf:
 
     def test_stays_in_year_when_not_yet_started(self):
         assert next_cycle_of(Season.FALL, JULY_2026) == Cycle(Season.FALL, 2026)
+
+
+class TestEvidenceSnippet:
+    """The quoted provenance for a resolved term. It sliced raw characters, and
+    the live table held evidence reading "Start Date: November 2026 WHAT TO EXP"."""
+
+    def _snip(self, text, needle):
+        import re
+
+        from lighthouse.ingest.terms import _snippet
+
+        return _snippet(text, re.search(re.escape(needle), text))
+
+    def test_never_ends_mid_word(self):
+        text = "Apply before the closing date. Start Date: November 2026 WHAT TO EXPECT next"
+        quote = self._snip(text, "November 2026")
+
+        assert "EXP…" not in quote and not quote.rstrip("…").endswith("EXP")
+        assert "EXPECT" in quote or quote.endswith("TO…")
+
+    def test_never_starts_mid_word(self):
+        text = "Applications for Summer 2027 internships open in September"
+        quote = self._snip(text, "Summer 2027")
+
+        first = quote.lstrip("…").split()[0]
+        assert first in text.split()
+
+    def test_cuts_are_marked(self):
+        text = "x " * 80 + "Summer 2027" + " y" * 80
+        quote = self._snip(text, "Summer 2027")
+
+        assert quote.startswith("…") and quote.endswith("…")
+
+    def test_a_whole_short_text_has_no_ellipsis(self):
+        assert self._snip("Summer 2027", "Summer 2027") == "Summer 2027"
+
+    def test_one_huge_token_cannot_balloon_the_quote(self):
+        text = "a" * 500 + " Summer 2027 " + "b" * 500
+        quote = self._snip(text, "Summer 2027")
+
+        assert len(quote) < 60 + 2 * 24 + 4

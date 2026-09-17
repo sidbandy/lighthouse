@@ -25,6 +25,68 @@ _LITERAL_RE = re.compile(
     "|".join(re.escape(t) for t in sorted(_LITERAL_TOKENS, key=len, reverse=True)),
     re.IGNORECASE,
 )
+
+# Place names, removed as whole phrases before tokenising.
+#
+# Postings carry location boilerplate, and it was surviving as terms: "Remote
+# within the United States" produced `unit` and `stat`, and "Austin, Texas"
+# produced `austin` and `texa`. Terms become match evidence, so a corpus fact
+# mentioning Austin and a posting located there scored "austin" as a shared
+# skill -- a claim about the operator that nothing in their history supports.
+#
+# Stripped as phrases rather than stopworded as stems, and that distinction is
+# the point. `unit` is the stem of "unit testing" and `stat` of "statistics";
+# stopwording either would silently delete real skills from every score. Only
+# whole place phrases go, so "unit tests", "statistics" and "data lake" are
+# untouched. Single-word entries were checked against the technical and domain
+# vocabularies for stem collisions, and ambiguous names are left out on purpose:
+# Phoenix is also an Elixir framework and Mobile is a skill.
+_US_STATES = (
+    "alabama alaska arizona arkansas california colorado connecticut delaware "
+    "florida georgia hawaii idaho illinois indiana iowa kansas kentucky louisiana "
+    "maine maryland massachusetts michigan minnesota mississippi missouri montana "
+    "nebraska nevada ohio oklahoma oregon pennsylvania tennessee texas utah vermont "
+    "virginia washington wisconsin wyoming"
+).split() + [
+    "new hampshire", "new jersey", "new mexico", "new york", "north carolina",
+    "north dakota", "rhode island", "south carolina", "south dakota", "west virginia",
+    "district of columbia",
+]
+_CITIES = [
+    "austin", "boston", "seattle", "chicago", "denver", "atlanta", "pittsburgh",
+    "philadelphia", "houston", "dallas", "miami", "portland", "minneapolis", "detroit",
+    "nashville", "raleigh", "durham", "charlotte", "baltimore", "sacramento", "orlando",
+    "tampa", "columbus", "cincinnati", "cleveland", "indianapolis", "milwaukee",
+    "kansas city", "st. louis", "salt lake city", "las vegas", "san antonio",
+    "san diego", "san jose", "san francisco", "los angeles", "new york city",
+    "mountain view", "palo alto", "menlo park", "sunnyvale", "santa clara",
+    "redwood city", "cupertino", "redmond", "bellevue", "kirkland", "irvine",
+    "arlington", "reston", "mclean", "herndon", "cambridge", "princeton", "ann arbor",
+    "boulder", "madison", "london", "toronto", "vancouver", "montreal", "waterloo",
+    "dublin", "amsterdam", "berlin", "munich", "paris", "zurich", "singapore",
+    "hong kong", "tokyo", "sydney", "bangalore", "hyderabad", "tel aviv", "shanghai",
+    "beijing",
+]
+_COUNTRIES_AND_REGIONS = [
+    "united states of america", "united states", "united kingdom", "canada", "india",
+    "germany", "france", "netherlands", "ireland", "switzerland", "australia", "japan",
+    "china", "israel", "mexico", "brazil", "bay area", "silicon valley", "new england",
+    "pacific northwest", "midwest", "tri-state area", "research triangle",
+]
+_PLACE_RE = re.compile(
+    r"\b(?:"
+    + "|".join(
+        re.escape(p).replace(r"\ ", r"\s+")
+        for p in sorted({*_US_STATES, *_CITIES, *_COUNTRIES_AND_REGIONS}, key=len, reverse=True)
+    )
+    + r")\b",
+    re.IGNORECASE,
+)
+
+
+def strip_places(text: str) -> str:
+    """Remove place-name phrases, leaving everything else exactly as it was."""
+    return _PLACE_RE.sub(" ", text) if text else text
 _WORD_RE = re.compile(r"[a-z0-9][a-z0-9+#._-]*[a-z0-9+#]|[a-z0-9]", re.IGNORECASE)
 
 # Words carrying no signal about what a role requires. Includes job-posting
@@ -341,7 +403,7 @@ def tokenize_with_surface(text: str, *, keep_stopwords: bool = False) -> list[tu
     if not text:
         return []
 
-    lowered = text.lower()
+    lowered = strip_places(text.lower())
     literals: list[str] = []
 
     def _capture(match: re.Match) -> str:

@@ -134,3 +134,53 @@ class TestExtractPhrases:
         )
         assert "distributed systems" in found
         assert found.count("machine learning") == 2
+
+
+class TestPlaceNames:
+    """Location boilerplate was surviving as terms. "Remote within the United
+    States" produced `unit` and `stat`; "Austin, Texas" produced `austin` and
+    `texa`. Terms are match evidence, so a corpus fact mentioning Austin and a
+    posting located there scored "austin" as a shared skill."""
+
+    def test_location_boilerplate_is_not_a_term(self):
+        from lighthouse.core.textanalysis import tokenize
+
+        stems = tokenize(
+            "Location: Austin, Texas, United States. Remote within the United States. "
+            "New York, NY. San Francisco Bay Area. London, United Kingdom."
+        )
+
+        for leaked in ("austin", "texa", "unit", "stat", "york", "francisco", "bay", "london"):
+            assert leaked not in stems, leaked
+
+    @pytest.mark.parametrize(
+        ("text", "kept"),
+        [
+            # The reason places are stripped as phrases and never stopworded as
+            # stems: these share stems with place words.
+            ("Write unit tests for every service", "unit"),
+            ("Coursework in statistics and probability", "statistics"),
+            ("Build and maintain the data lake", "lake"),
+            ("Experience with state management in React", "state"),
+        ],
+    )
+    def test_skills_that_share_a_stem_with_a_place_survive(self, text, kept):
+        from lighthouse.core.textanalysis import tokenize
+
+        assert kept in tokenize(text)
+
+    def test_a_place_inside_a_word_is_left_alone(self):
+        """Word boundaries: "Parisian" is not Paris, "Indianapolis" is its own city."""
+        from lighthouse.core.textanalysis import strip_places
+
+        assert "parisian" in strip_places("parisian cafe").lower()
+
+    def test_shared_location_is_no_longer_match_evidence(self):
+        from lighthouse.core.textanalysis import profile
+
+        posting = profile("Software engineer in Austin, Texas working in Python.")
+        corpus = profile("Interned at a startup in Austin, Texas building Python services.")
+
+        shared = set(posting.counts) & set(corpus.counts)
+        assert "austin" not in shared and "texa" not in shared
+        assert "python" in shared

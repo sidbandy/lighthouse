@@ -81,11 +81,35 @@ class TermResolution:
 UNRESOLVED = TermResolution(cycle=None, rule=TERM_RULE_UNKNOWN, evidence=None)
 
 
+# How far a snippet may stretch to reach a word boundary before giving up and
+# cutting anyway. Keeps one pathological token from turning a quote into a page.
+_SNIPPET_SLACK = 24
+
+
 def _snippet(text: str, match: re.Match, width: int = 60) -> str:
-    """A short quote around a match, for showing the operator the evidence."""
+    """A short quote around a match, for showing the operator the evidence.
+
+    Widened to whole words, with an ellipsis wherever it is cut. It used to slice
+    raw characters, so the stored evidence read "Start Date: November 2026 WHAT
+    TO EXP" -- a quote is provenance, and a quote that ends mid-word looks like a
+    parsing fault even when the fact it supports is right.
+    """
     start = max(0, match.start() - width // 3)
     end = min(len(text), match.end() + width // 3)
-    return " ".join(text[start:end].split())
+
+    floor = max(0, start - _SNIPPET_SLACK)
+    while start > floor and not text[start - 1].isspace():
+        start -= 1
+    ceiling = min(len(text), end + _SNIPPET_SLACK)
+    while end < ceiling and not text[end].isspace():
+        end += 1
+
+    quote = " ".join(text[start:end].split())
+    if start > 0:
+        quote = "…" + quote
+    if end < len(text):
+        quote = quote + "…"
+    return quote
 
 
 def _from_explicit(terms: Sequence[str] | None, today: date) -> TermResolution | None:
