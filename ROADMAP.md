@@ -48,12 +48,20 @@ furthest.
 
 ---
 
-**Progress, 5 Sep 2026.** The apply loop is complete: M0, M1.1/M1.2, M2.1, M2.3,
-M2.4's on-demand fetch, M3 and M10.1 are done. M0 done. M1.1/M1.2 done; **M1.3 is the operator's to do
-and everything downstream of real data still waits on it.** M2.1 done. M2.2 was a
-misdiagnosis and is struck through below. M2.6 dedup: the company-spelling split
-is fixed and the module has tests; the Red Bull near-duplicate class still
-stands. M3 done. M10.1 done. Everything else stands as written.
+**Progress, 17 Sep 2026.**
+
+Done: M0, M1.1/M1.2, M2.1, M2.3, M2.4 (on-demand fetch), M2.5 (two of three signals),
+M3, M4.1 (the answerable half), M4.2, M5.2, M5.5, M5.6, M5.7, M5.8, M6.4, M6.5, M7.3
+(was already built), M7.4, M10 in full, M11.1, M11.4, and `make verify` from M11.5.
+
+**M1.3 is still the blocking item and only the operator can do it.** `applications`,
+`events`, `contacts`, `corpus_stories` and `operator_profiles` are all empty and
+`corpus_facts` still holds 12 facts from a test résumé, so every score, every briefing
+section and every draft on screen is computed against a stranger.
+
+Three things were measured and deliberately **not** built, each recorded where it
+belongs: the historical half of M4.1 (needs a second cycle of data), the repost signal
+in M2.5 (the table keeps no re-listing history), and M2.2 (never a bug).
 
 # 1. Milestone map
 
@@ -61,16 +69,16 @@ stands. M3 done. M10.1 done. Everything else stands as written.
 |---|---|---|---|---|
 | M0 | De-risk | now | 1h | **done** |
 | M1 | Turn it on for real | A | 2d | **M1.1/M1.2 done; M1.3 blocked on the operator** |
-| M2 | Freshness, coverage, alerts | A | 5d | **M2.1, M2.3, M2.4 (fetch half) done**; M2.5–M2.7 open |
+| M2 | Freshness, coverage, alerts | A | 5d | **M2.1, M2.3, M2.4 fetch, M2.5 (2 of 3) done**; M2.6, M2.7 open |
 | M3 | Commit and wire Part 6 | A | 2d | **done** |
-| M4 | Part 3, Company Intelligence | B | 15–20d | **M4.1 partly done** (historical half needs another cycle of data), **M4.2 done**; M4.3+ open |
-| M5 | Track and Network completions | A/B | 5d | |
-| M6 | Study completions | B | 6d | |
-| M7 | Practice, the cheap three plus TMAY | B | 5d | |
+| M4 | Part 3, Company Intelligence | B | 15–20d | **M4.1 (answerable half), M4.2 done**; M4.3–M4.8 open |
+| M5 | Track and Network completions | A/B | 5d | **M5.2, M5.5–M5.8 done**; M5.1, M5.3, M5.4 open |
+| M6 | Study completions | B | 6d | **M6.4, M6.5 done**; M6.1–M6.3, M6.6 open |
+| M7 | Practice, the cheap three plus TMAY | B | 5d | **M7.1–M7.4 done**; M7.5 needs M4.6 |
 | M8 | Practice, the heavy half | C | 15d+ | |
 | M9 | Day-of kit | B | 3d | needs M4, M7 |
-| M10 | Design, mobile, accessibility | A | 5d | **M10.1 done**; M10.2–M10.6 open |
-| M11 | Test and infrastructure debt | continuous | 6d | |
+| M10 | Design, mobile, accessibility | A | 5d | **done** |
+| M11 | Test and infrastructure debt | continuous | 6d | **M11.1, M11.4 done**; M11.2, M11.3, M11.6 open |
 | M12 | Deployment | C | 3d | |
 | M13 | Stretch (spec §10) | C | — | |
 | M14 | Deferred (spec §11) | C | — | |

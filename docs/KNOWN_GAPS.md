@@ -191,6 +191,12 @@ table is large and the index may or may not earn its write cost.
 
 ## Networking
 
+### Follow-up drafts read the log; the hook is still a posting — `incomplete`
+
+Follow-ups now quote what was actually discussed, from the operator's own
+interaction note, and state the real number of days since the last message.
+What is still thin is the *company* hook below.
+
 ### Draft hooks are postings, not specificity hooks — `incomplete`
 
 `drafts._company_hook` lifts "the {title} opening in {location}" from the

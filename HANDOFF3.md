@@ -1,3 +1,11 @@
+> **Superseded on the numbers, 17 Sep 2026.** This file is the 23 Aug state audit and
+> its figures are stale: the suite is 1,077 tests against its own `lighthouse_test`
+> database (not the real one), the API serves 62 routes, and the posting table holds
+> 30,203 rows refreshed the same day. Its P0 list is resolved — see the marked-up §6
+> below — and `ROADMAP.md` is the live sequencing document. What stays true here is the
+> *reasoning*: the design rules, the triage rule for what counts as a bug, and the
+> standing risk that the personal half of the database is empty.
+
 # Handoff 3 — Full project check-in
 
 **Written 23 Aug 2026, from a complete read of the repository, the live database and
