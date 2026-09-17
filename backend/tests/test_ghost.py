@@ -223,3 +223,50 @@ class TestNoFabricatedProbability:
             assert "%" not in text
             assert "probability" not in lowered
             assert "likely to be" not in lowered
+
+
+class TestPayAndTeamSignals:
+    """Two weak positives from spec §2.4. Both are GOOD or NEUTRAL and never a
+    concern: plenty of real postings state neither, and treating their absence
+    as evidence of a ghost job would make the checklist mean less."""
+
+    def _signals(self, description: str | None):
+        posting = make_posting(description_available=description is not None)
+        posting.description = description
+        return {s.name: s for s in assess(posting, source_count=1, today=TODAY).signals}
+
+    def test_stated_pay_is_recorded(self):
+        signal = self._signals("The pay for this internship is $45 per hour.")["Pay"]
+
+        assert signal.verdict is Verdict.GOOD
+        assert "$45" in signal.detail
+
+    def test_no_pay_is_not_a_concern(self):
+        text = "We are hiring an intern to work on our systems."
+
+        assert self._signals(text)["Pay"].verdict is Verdict.NEUTRAL
+
+    def test_a_named_team_is_recorded(self):
+        text = "You will join our Flight Analysis team in Hawthorne."
+        signal = self._signals(text)["Team detail"]
+
+        assert signal.verdict is Verdict.GOOD
+        assert "Flight Analysis team" in signal.detail
+
+    def test_reporting_line_counts(self):
+        text = "This intern reports to the Director of Engineering."
+
+        assert self._signals(text)["Team detail"].verdict is Verdict.GOOD
+
+    def test_a_generic_mention_of_teams_does_not(self):
+        text = "Our teams work across the company to deliver value."
+
+        assert self._signals(text)["Team detail"].verdict is Verdict.NEUTRAL
+
+    def test_a_title_only_posting_is_neutral_not_unknown(self):
+        """Unknown here counted the missing description a second time and tipped
+        584 of 1,500 live postings from 'probably fine' to 'insufficient data'."""
+        signals = self._signals(None)
+
+        assert signals["Team detail"].verdict is Verdict.NEUTRAL
+        assert signals["Pay"].verdict is Verdict.NEUTRAL

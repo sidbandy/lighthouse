@@ -266,6 +266,23 @@ there is no Workday connector. Two independent fixes, do both.
 
 ## M2.5 Ghost scoring completion (spec §2.4)
 
+**Partly done, 17 Sep 2026. Two of three built; the repost signal is not honestly
+computable yet.**
+
+Pay stated and team detail are in, both GOOD-or-NEUTRAL and never a concern: real
+postings often state neither, and treating absence as evidence of a ghost job makes
+the checklist mean less. Measured over 400 described postings — 125 state pay, 39
+name a team or a reporting line, and every team match was read and is a real team.
+
+Repost frequency was measured and dropped. Of 7,866 active postings with an ATS job
+id, only 300 reqs have more than one row, and the examples are one req listed in
+several locations on the same day — which dedup keeps apart deliberately — not a
+repost over time. Shipping it would flag multi-location roles as evergreen pipelines.
+It needs a re-listing history the posting table does not keep: `posted_at` has no
+history, so a req that vanishes and returns looks identical to one that never moved.
+
+Careers-page corroboration (+40) is still unbuilt and still the largest.
+
 Three of six spec signals are missing and one of them is the largest.
 
 - **Careers-page corroboration (+40).** `ats_targets.detect_board()` already recovers

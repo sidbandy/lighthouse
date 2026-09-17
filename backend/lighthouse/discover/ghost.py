@@ -16,11 +16,13 @@ No probability is produced. We have no honest basis for one, and a fabricated
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from enum import StrEnum
 
 from ..core.models import Posting
+from .brief import build as build_brief
 
 # Age thresholds in days. Roles are typically reviewed on a rolling basis, so a
 # posting that has sat for two months without being refilled is a real warning.
@@ -158,6 +160,52 @@ def _closed_signal(posting: Posting) -> Signal | None:
     return Signal("Source status", Verdict.CONCERN, "A source has marked this role closed")
 
 
+# A team, a manager or a named person to report to. An evergreen pipeline
+# listing is written to fit anyone; a req opened for one seat usually says whose
+# team it is. Required to be about *this* role, so "our teams" and "the team at
+# Acme" in a company blurb do not count.
+_TEAM_DETAIL = re.compile(
+    r"\b(?:report(?:s|ing)? (?:directly )?to|you (?:will |'ll )?report to)\b"
+    r"|\bjoin(?:ing)? (?:our|the) [A-Z][\w&/-]*(?: [A-Z][\w&/-]*)? (?:team|group|org)\b"
+    r"|\b(?:on|within) (?:our|the) [A-Z][\w&/-]*(?: [A-Z][\w&/-]*)? (?:team|group|org)\b"
+    r"|\bthis role sits (?:in|on|within)\b",
+)
+
+
+def _pay_signal(brief) -> Signal:
+    """Stating pay is a small, checkable sign of a real req.
+
+    A posting that names a number has usually been through the approval a real
+    opening needs. It is never a concern when absent -- plenty of genuine
+    postings say nothing, and in some places saying nothing is the norm.
+    """
+    if brief is not None and brief.compensation is not None:
+        return Signal("Pay", Verdict.GOOD, f"States pay: {brief.compensation.value}")
+    return Signal("Pay", Verdict.NEUTRAL, "No pay stated, which is common and not a warning")
+
+
+def _team_signal(posting: Posting) -> Signal:
+    """Whether the posting says whose team this is."""
+    if not posting.description_available or not posting.description:
+        # Neutral, not unknown. The missing description is already its own
+        # signal, and counting it twice tipped 584 of 1,500 live postings from
+        # "probably fine" to "insufficient data" -- a verdict change arriving as
+        # a side effect of adding a weak positive signal.
+        return Signal("Team detail", Verdict.NEUTRAL, "No description to read this from")
+    match = _TEAM_DETAIL.search(posting.description)
+    if match:
+        return Signal(
+            "Team detail",
+            Verdict.GOOD,
+            f"Names the team or who you would report to: “{' '.join(match.group(0).split())}”",
+        )
+    return Signal(
+        "Team detail",
+        Verdict.NEUTRAL,
+        "No team or manager named — common in pipeline listings, not proof of one",
+    )
+
+
 def _description_signal(posting: Posting) -> Signal:
     """Not evidence of ghosting, but it governs how much the match score is
     worth, so it belongs on the same panel."""
@@ -199,12 +247,15 @@ def assess(posting: Posting, *, source_count: int, today: date | None = None) ->
         else max(0, (today - posting.posted_at.astimezone(UTC).date()).days)
     )
 
+    brief = build_brief(posting.description) if posting.description_available else None
     signals = [
         _age_signal(age_days),
         _freshness_signal(posting, today),
         _refresh_signal(posting),
         _corroboration_signal(source_count),
         _description_signal(posting),
+        _pay_signal(brief),
+        _team_signal(posting),
     ]
     if (closed := _closed_signal(posting)) is not None:
         signals.insert(0, closed)
