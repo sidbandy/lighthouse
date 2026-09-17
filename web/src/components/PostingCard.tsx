@@ -40,6 +40,11 @@ export function PostingCard({
           >
             {posting.tracked.is_terminal ? "" : "✓ "}
             {posting.tracked.stage_label}
+            {/* Shown in full in the posting window; here for screen readers,
+                since the card is a single button and a tooltip is not read. */}
+            {posting.tracked.silence_note && (
+              <span className="sr-only">. {posting.tracked.silence_note}</span>
+            )}
           </span>
         ) : (
           !posting.is_active && (

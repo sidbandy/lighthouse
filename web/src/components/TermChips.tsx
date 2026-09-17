@@ -1,4 +1,5 @@
 import type { TermMatch } from "../api/types";
+import { CHIP_BUTTON, useExplainer } from "../lib/useExplainer";
 
 // The three-bucket keyword display — the actual point of match scoring. Each
 // bucket reads differently on purpose:
@@ -18,14 +19,28 @@ const RULE: Record<Variant, string> = {
   gap: "border-beacon-500",
 };
 
-function Term({ term, variant, count }: { term: TermMatch; variant: Variant; count?: boolean }) {
+function Term({
+  term,
+  variant,
+  count,
+  explain,
+}: {
+  term: TermMatch;
+  variant: Variant;
+  count?: boolean;
+  explain: ReturnType<typeof useExplainer>;
+}) {
+  const key = `${variant}:${term.term}`;
   return (
-    <span className={`term ${RULE[variant]}`} title={termTooltip(term, variant)}>
+    <button
+      {...explain.triggerProps(key, termTooltip(term, variant))}
+      className={`term ${RULE[variant]} ${CHIP_BUTTON} ${explain.isOpen(key) ? "bg-navy-50" : ""}`}
+    >
       <span>{term.term}</span>
       {count && term.posting_count > 1 && (
         <span className="term-count">×{term.posting_count}</span>
       )}
-    </span>
+    </button>
   );
 }
 
@@ -46,6 +61,7 @@ export function TermChips({
   reword: TermMatch[];
   gaps: TermMatch[];
 }) {
+  const explain = useExplainer();
   const hasAny = matched.length || reword.length || gaps.length;
   if (!hasAny) {
     return <p className="text-sm text-navy-500">No comparable terms — add a description or corpus detail.</p>;
@@ -55,24 +71,25 @@ export function TermChips({
       {matched.length > 0 && (
         <Bucket label="Evidenced" hint="your corpus supports these">
           {matched.map((t) => (
-            <Term key={t.term} term={t} variant="matched" />
+            <Term key={t.term} term={t} variant="matched" explain={explain} />
           ))}
         </Bucket>
       )}
       {reword.length > 0 && (
         <Bucket label="Phrase to mirror" hint="you have this — match their wording">
           {reword.map((t) => (
-            <Term key={t.term} term={t} variant="reword" />
+            <Term key={t.term} term={t} variant="reword" explain={explain} />
           ))}
         </Bucket>
       )}
       {gaps.length > 0 && (
         <Bucket label="Gaps" hint="emphasised here, absent from your corpus">
           {gaps.map((t) => (
-            <Term key={t.term} term={t} variant="gap" count />
+            <Term key={t.term} term={t} variant="gap" count explain={explain} />
           ))}
         </Bucket>
       )}
+      {explain.panel}
     </div>
   );
 }

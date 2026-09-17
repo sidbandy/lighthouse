@@ -868,6 +868,28 @@ horizontal overflow.
 
 ## M10.2 Provenance out of tooltips
 
+**Done, 17 Sep 2026.** Tooltip-only information someone would act on is now one tap
+away and announced to screen readers: the quoted evidence behind each brief fact (a
+"source" toggle), the evidence behind an interview step, why a term is evidenced or a
+gap, and the advice on each tailoring requirement. Those chips are buttons sharing
+`useExplainer`. Why a follow-up is due is visible text; a failing feed's error wraps
+instead of truncating. Tested with touch emulation at 390px.
+
+That work found two bugs. In the posting window a failed Save or "I applied" set an
+error that was rendered only as a `title` on the row, so on a phone a save that did
+not happen looked like nothing at all; it is now visible and `role="alert"`, checked
+by forcing a 500.
+
+And showing the evidence exposed a wrong extraction. A posting's brief claimed a
+behavioural interview because "STAR" matched "5-star rated". Measured on 580 real
+descriptions: that label fired on 24 postings and was wrong on all 24 (5-star,
+"competency in MS Excel", "behavioral signals/data/modeling"). "Case study" matched
+"business case viability", "Online assessment" matched the acronym in "Operations
+Analysts (AME OA)", and "Portfolio review" would have matched "design reviews". Every
+step pattern now has to name the interview itself, STAR only counts in capitals beside
+method/format/technique, and each of those real sentences is a test. Re-measured: 27
+false round claims gone, and every remaining match was read and is true.
+
 Roughly 40 `title=` tooltips carry load-bearing information, including
 `PostingBriefPanel.tsx:74`, which is the evidence-provenance mechanism itself.
 

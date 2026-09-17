@@ -88,28 +88,62 @@ _DEADLINE_RE = re.compile(
 # Interview stages a posting names outright. Each maps to a plain label, because
 # "HackerRank" and "CodeSignal" are the same fact to someone deciding how to
 # prepare: there is a timed automated round.
+#
+# Every pattern has to name the *interview*, not just a word that can appear in
+# one. These render as "Interview process, as stated", and someone will prepare
+# for a round because of it. Measured on 580 real descriptions, the loose
+# versions were wrong in the way that matters most: "Behavioural interview"
+# fired on 24 postings and every one was false -- 17 on "5-star rated", the rest
+# on "proven competency in mechanical design", "competency in MS Excel", and
+# "behavioral signals / data / modeling / validation". "Online assessment" caught
+# the acronym in "Operations Analysts (AME OA)". "Case study" caught "business
+# case viability", and "Portfolio review" would have caught "design reviews", an
+# ordinary engineering duty.
+#
+# STAR only counts in capitals and next to method/format/technique, via a
+# case-sensitive inline group; everything else is case-insensitive.
 _PROCESS_STEPS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "Online assessment",
         re.compile(
-            r"\b(online assessment|\bOA\b|hackerrank|codility|codesignal|karat|"
-            r"coding challenge|take-?home|technical screen(?:ing)?)\b",
+            r"\b(online (?:assessment|coding (?:test|challenge|assessment))"
+            r"|hackerrank|codility|codesignal|karat"
+            r"|coding (?:challenge|test|assessment)"
+            r"|take-?home (?:assignment|assessment|challenge|project|exercise|test|task)"
+            r"|technical screen(?:ing)?)\b",
             re.I,
         ),
     ),
     ("Phone screen", re.compile(r"\b(phone screen|recruiter (?:call|screen)|intro call)\b", re.I)),
     (
         "Behavioural interview",
-        re.compile(r"\b(behavio(?:u)?ral|competency|values interview|STAR)\b", re.I),
+        re.compile(
+            r"\b(behavio(?:u)?ral (?:interviews?|rounds?|questions?|assessments?)"
+            r"|competency[- ]based (?:interviews?|questions?)"
+            r"|values(?:[- ]based)? interviews?"
+            r"|(?-i:STAR) (?:method|format|technique|framework))\b",
+            re.I,
+        ),
     ),
-    ("Case study", re.compile(r"\b(case study|case interview|business case)\b", re.I)),
+    (
+        "Case study",
+        re.compile(
+            r"\b(case interviews?"
+            r"|case stud(?:y|ies) (?:interviews?|rounds?|exercises?|assessments?|presentations?)"
+            r"|(?:complete|participate in|invited to (?:complete|participate in)|present)"
+            r" an? case study)\b",
+            re.I,
+        ),
+    ),
     (
         "Onsite / final round",
-        re.compile(r"\b(on-?site interview|final round|super\s?day|panel interview)\b", re.I),
+        re.compile(
+            r"\b(on-?site interviews?|final[- ]round|super\s?day|panel interviews?)\b", re.I
+        ),
     ),
     (
         "Portfolio review",
-        re.compile(r"\b(portfolio review|portfolio submission|design review)\b", re.I),
+        re.compile(r"\b(portfolio (?:review|submission|presentation))\b", re.I),
     ),
 )
 

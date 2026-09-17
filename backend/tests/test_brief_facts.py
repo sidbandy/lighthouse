@@ -8,6 +8,8 @@ Each produces a confident, checkable-looking fact that is simply wrong, which is
 worse than extracting nothing.
 """
 
+import pytest
+
 from lighthouse.discover.brief import build
 
 
@@ -94,3 +96,78 @@ class TestProratedPay:
     def test_ignores_a_length_that_is_not_weeks(self):
         b = _brief("Base salary $200,000 per year. This is a 6 month placement.")
         assert "over" not in b.compensation.value
+
+
+class TestProcessStepsNameTheInterview:
+    """These render as "Interview process, as stated", so a match is a claim
+    someone prepares for. Every sentence below is from a real posting in the
+    table on 17 Sep 2026. On 580 descriptions the old "Behavioural interview"
+    pattern fired 24 times and was wrong every time."""
+
+    def _steps(self, text):
+        from lighthouse.discover import brief
+
+        return {label for label, pat in brief._PROCESS_STEPS if pat.search(text)}
+
+    @pytest.mark.parametrize(
+        "sentence",
+        [
+            "a global product design and technology company, with a"
+            " diversified portfolio of 5-star rated lifestyle solutions",
+            "Harness & PCBA fabrication experience or proven competency"
+            " in mechanical system design and analysis",
+            "Proficient in SQL or advanced competency in MS Excel",
+            "pipeline conversion tracking by gathering behavioral signals, post-event feedback",
+            "Complex system-on-chip verification - Behavioral level"
+            " modeling and model equivalence checking",
+            "interpreting neural signals and behavioral data, to developing novel BCI paradigms",
+            "The ASTE team works on autonomy behavioral validation.",
+            "a rising star on the team",
+        ],
+    )
+    def test_not_a_behavioural_round(self, sentence):
+        assert "Behavioural interview" not in self._steps(sentence)
+
+    @pytest.mark.parametrize(
+        ("sentence", "label"),
+        [
+            (
+                "Anduril Mission Engineering Operations Analysts (AME OA)"
+                " provide rigorous analysis", "Online assessment",
+            ),
+            ("forecast product business case viability, opportunities, and risks", "Case study"),
+            (
+                "contribute to our customer advocacy program by supporting"
+                " case study development", "Case study",
+            ),
+            (
+                "Participate in design reviews and code reviews with senior"
+                " engineers", "Portfolio review",
+            ),
+            ("Competitive salary and take-home pay", "Online assessment"),
+        ],
+    )
+    def test_ordinary_duties_are_not_interview_rounds(self, sentence, label):
+        assert label not in self._steps(sentence)
+
+    @pytest.mark.parametrize(
+        ("sentence", "label"),
+        [
+            (
+                "an online programming test will be emailed to you via"
+                " HackerRank", "Online assessment",
+            ),
+            (
+                "shortlisted candidates will be invited to complete an"
+                " online assessment", "Online assessment",
+            ),
+            ("you will receive an email invitation to participate in a case study", "Case study"),
+            ("Expect a behavioral interview with the hiring manager", "Behavioural interview"),
+            ("Answers in the STAR method are encouraged", "Behavioural interview"),
+            ("a take-home assignment of about three hours", "Online assessment"),
+            ("Portfolio Submission Instructions - A portfolio is required", "Portfolio review"),
+            ("finalists are invited to a superday", "Onsite / final round"),
+        ],
+    )
+    def test_real_rounds_are_still_found(self, sentence, label):
+        assert label in self._steps(sentence)

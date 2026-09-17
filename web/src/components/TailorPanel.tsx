@@ -1,3 +1,4 @@
+import { CHIP_BUTTON, useExplainer } from "../lib/useExplainer";
 import { useState } from "react";
 import { api } from "../api/client";
 import type { Requirement, TailorReport } from "../api/types";
@@ -156,17 +157,25 @@ function ReqGroup({
   tone: keyof typeof TONE_CHIP;
   compact?: boolean;
 }) {
+  const explain = useExplainer();
   return (
     <Group title={title} hint={hint}>
       {compact ? (
-        <div className="flex flex-wrap gap-1.5">
-          {items.map((r) => (
-            <span key={r.term} className={`chip ${TONE_CHIP[tone]}`} title={r.advice}>
-              {r.is_technical && <span className="opacity-60">◆</span>}
-              {r.term}
-              {r.tier === "REQUIRED" && <span className="opacity-70 text-2xs">req</span>}
-            </span>
-          ))}
+        <div>
+          <div className="flex flex-wrap gap-1.5">
+            {items.map((r) => (
+              <button
+                key={r.term}
+                {...explain.triggerProps(r.term, r.advice)}
+                className={`chip ${TONE_CHIP[tone]} ${CHIP_BUTTON}`}
+              >
+                {r.is_technical && <span className="opacity-60">◆</span>}
+                {r.term}
+                {r.tier === "REQUIRED" && <span className="opacity-70 text-2xs">req</span>}
+              </button>
+            ))}
+          </div>
+          {explain.panel}
         </div>
       ) : (
         <div className="space-y-2">

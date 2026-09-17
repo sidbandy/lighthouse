@@ -133,7 +133,9 @@ function Group({
                 </span>
               )}
               {s.last_error && (
-                <span className="text-navy-400 truncate italic" title={s.last_error}>
+                // Wrapped rather than truncated: the error is the whole reason to
+                // open this panel, and a hover-only full text is absent on a phone.
+                <span className="text-navy-400 italic break-words min-w-0">
                   {s.last_error.replace(/^[\w.]+: /, "")}
                 </span>
               )}

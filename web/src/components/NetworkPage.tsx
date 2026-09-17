@@ -280,9 +280,10 @@ function ContactRow({
                     ? "text-beacon-700 font-600"
                     : "text-navy-400"
                 }`}
-                title={contact.next_step.reason}
               >
                 {contact.next_step.action} · {contact.next_step.status}
+                {/* Why it is due. Was a hover tooltip; it is the reason to act. */}
+                <span className="block font-400 text-navy-400">{contact.next_step.reason}</span>
               </span>
               <button
                 onClick={() => onDraft(contact.next_step!.draft_kind)}

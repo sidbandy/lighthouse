@@ -379,7 +379,8 @@ function TrackActions({
 
   if (!tracked) {
     return (
-      <div className="flex items-center gap-1.5 shrink-0" title={error ?? undefined}>
+      <div className="shrink-0 space-y-1">
+      <div className="flex items-center gap-1.5">
         <button
           onClick={() => run()}
           disabled={busy}
@@ -398,11 +399,24 @@ function TrackActions({
         </button>
         {dateInput}
       </div>
+      {/* The failure used to exist only as a hover tooltip on this row, so a
+          save that did not happen looked, on a phone, like nothing at all. */}
+      {error && (
+        <p className="text-2xs text-bad text-right" role="alert">
+          {error}
+        </p>
+      )}
+      </div>
     );
   }
 
   return (
-    <div className="shrink-0 text-right space-y-1" title={error ?? undefined}>
+    <div className="shrink-0 text-right space-y-1">
+      {error && (
+        <p className="text-2xs text-bad" role="alert">
+          {error}
+        </p>
+      )}
       <div className="flex items-center justify-end gap-1.5">
         <span
           className={`chip ${
