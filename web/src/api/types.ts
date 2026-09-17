@@ -993,3 +993,21 @@ export interface DescriptionFetch {
   /** The posting as it now stands, rescored. Null when nothing was fetched. */
   posting: PostingDetail | null;
 }
+
+/** A 60-90 second "tell me about yourself", every line traceable to the corpus. */
+export interface Tmay {
+  script: string;
+  word_count: number;
+  seconds_low: number;
+  seconds_high: number;
+  timing_note: string;
+  company_name: string | null;
+  /** A real opening on their board. Null means nothing checkable was available,
+   *  and the script says nothing about them rather than inventing it. */
+  company_hook: string | null;
+  source_fact_ids: string[];
+  provider: string;
+  is_fallback: boolean;
+  grounding_note: string;
+  warnings: string[];
+}

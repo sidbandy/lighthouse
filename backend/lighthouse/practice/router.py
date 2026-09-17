@@ -26,7 +26,7 @@ from ..core import corpus as corpus_service
 from ..core import llm
 from ..core.config import get_settings
 from ..core.db import get_session
-from . import audio, delivery, feedback, prosody, questions
+from . import audio, delivery, feedback, prosody, questions, tmay
 from . import sessions as sessions_service
 
 router = APIRouter(prefix="/api/practice", tags=["practice"])
@@ -320,6 +320,54 @@ class CapabilityOut(BaseModel):
     transcriber: bool
     measures_filled_pauses: bool
     note: str
+
+
+class TmayOut(BaseModel):
+    script: str
+    word_count: int
+    seconds_low: int
+    seconds_high: int
+    timing_note: str
+    company_name: str | None = None
+    company_hook: str | None = Field(
+        default=None,
+        description="A real opening on their own board. Null means nothing checkable was "
+        "available, and the script says nothing about them rather than inventing it.",
+    )
+    source_fact_ids: list[UUID] = Field(default_factory=list)
+    provider: str
+    is_fallback: bool
+    grounding_note: str
+    warnings: list[str] = Field(default_factory=list)
+
+
+@router.get("/tmay", response_model=TmayOut)
+def tell_me_about_yourself(
+    session: Session = Depends(get_session),
+    company_id: UUID | None = Query(
+        default=None, description="Tailors the last beat using a real posting of theirs."
+    ),
+) -> TmayOut:
+    """A 60-90 second opener, every line of it traceable to the corpus."""
+    try:
+        built = tmay.build(session, company_id=company_id)
+    except tmay.CannotBuild as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    low, high = built.seconds_range
+    return TmayOut(
+        script=built.script,
+        word_count=built.word_count,
+        seconds_low=low,
+        seconds_high=high,
+        timing_note=built.timing_note(),
+        company_name=built.company_name,
+        company_hook=built.company_hook,
+        source_fact_ids=built.source_fact_ids,
+        provider=built.provider,
+        is_fallback=built.is_fallback,
+        grounding_note=built.grounding_note,
+        warnings=built.warnings,
+    )
 
 
 @router.get("/capabilities", response_model=CapabilityOut)

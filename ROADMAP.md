@@ -839,6 +839,11 @@ is the worst possible direction for a practice tool.
 
 ## M7.3 The follow-up probe (spec §7.3)
 
+**Already built; the roadmap was stale.** Every question carries a deterministic
+`follow_up` and the Practice page shows it after each answer. Deterministic rather
+than model-generated on purpose: it is the probe people are least ready for, and it
+should not vary with a provider's mood.
+
 **Est. 1 day.** Spec: one natural follow-up, because real interviewers probe, and "what
 was your specific contribution there?" is the most common one and the one people are least
 ready for. `llm.Conversation` already carries multi-turn state specifically for this, so
@@ -846,6 +851,15 @@ the capability is paid for and the page flow just does not use it. Verify, then 
 second turn.
 
 ## M7.4 TMAY builder (spec §6.9)
+
+**Done, 17 Sep 2026.** Three beats — who you are now, two or three things you have
+done, why this company — built from the corpus, with the fact ids travelling with the
+script. The company beat quotes a real opening on their own board or is left out: an
+invented "I've always admired your culture" is the sentence an interviewer stops
+listening to. Refused on an empty corpus, like a cold draft. A length estimate in
+seconds at a real speaking pace, with a warning when it falls outside the window.
+Tailors to any target company, and "Practise it out loud" hands off to the recorder
+with the script collapsed, because the drill is saying it rather than reading it.
 
 **Est. 1 day.** Entirely unbuilt, and the spec calls it the most under-prepared 90 seconds
 in the entire process. It is mostly assembly across two modules that already exist.

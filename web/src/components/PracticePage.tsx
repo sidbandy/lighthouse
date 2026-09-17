@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { AnswerRecorder, canRecord } from "../lib/recorder";
+import { TmayPanel } from "./TmayPanel";
 import type {
   AnswerFeedback,
   PracticeCapability,
@@ -79,6 +80,8 @@ export function PracticePage() {
   const [interim, setInterim] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [cap, setCap] = useState<PracticeCapability | null>(null);
+  // The script being drilled, kept so it can sit beside the recorder.
+  const [drillScript, setDrillScript] = useState<string | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const recorder = useRef<AnswerRecorder | null>(null);
   const [feedback, setFeedback] = useState<AnswerFeedback | null>(null);
@@ -379,6 +382,18 @@ export function PracticePage() {
               )}
             </div>
           )}
+          {/* The script stays available but closed: the drill is saying it, not
+              reading it. */}
+          {drillScript && (
+            <details className="mt-3 pt-2.5 border-t border-navy-100">
+              <summary className="text-2xs text-navy-400 cursor-pointer">
+                Show the script you wrote
+              </summary>
+              <p className="text-2xs text-navy-500 mt-1.5 leading-relaxed whitespace-pre-wrap">
+                {drillScript}
+              </p>
+            </details>
+          )}
         </section>
       )}
 
@@ -395,6 +410,21 @@ export function PracticePage() {
           </button>
         </section>
       )}
+
+      {/* The opener, and the drill for it. Saying it while a clock runs is the
+          practice; reading it once is not. */}
+      <TmayPanel
+        onDrill={(script) => {
+          setQuestion({
+            text: "Tell me about yourself.",
+            competency: "intro",
+            follow_up: "What would you cut if you only had thirty seconds?",
+          });
+          setFeedback(null);
+          setTranscript("");
+          setDrillScript(script);
+        }}
+      />
 
       {feedback && (
         <FeedbackPanel

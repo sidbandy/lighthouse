@@ -35,6 +35,7 @@ import type {
   ReferralReport,
   StoryMatch,
   StudyHome,
+  Tmay,
   WeeklyBrief,
   StudyProblem,
   RefreshStatus,
@@ -269,6 +270,9 @@ export const api = {
     answer_mode?: "spoken" | "typed";
     words?: { text: string; start: number; end: number }[];
   }) => send<AnswerFeedback>("POST", "/api/practice/answer", answer),
+  tmay: (companyId?: string) =>
+    get<Tmay>("/api/practice/tmay", companyId ? { company_id: companyId } : undefined),
+
   practiceCapabilities: () =>
     get<PracticeCapability>("/api/practice/capabilities"),
 
