@@ -144,7 +144,10 @@ export function TrackBoard() {
         <>
           <FunnelPanel funnel={board.funnel} />
 
-          {board.version_outcomes.some((v) => v.applied > 0) && (
+          {/* Shown as soon as any version exists, not only once one has been
+              sent: otherwise a saved version is invisible here until it is used,
+              and "not sent yet" is itself worth seeing. */}
+          {board.version_outcomes.length > 0 && (
             <section className="card p-4">
               <h2 className="rule-label mb-2">Résumé versions</h2>
               <div className="space-y-1">

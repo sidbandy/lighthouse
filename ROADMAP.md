@@ -581,6 +581,15 @@ One of the spec's three friction mitigations shipped. Build the other two.
 
 ## M5.2 Résumé version management (spec §3.2)
 
+**Done, 17 Sep 2026.** The dead end was real: the board only listed versions with a
+sent application behind them, and nothing else listed, renamed or deleted one, so with
+no applications a saved version was unreachable. The Résumé check page now lists every
+version with where it is used, renames it inline (the recorded text is never edited —
+it is what was sent), and deletes only after saying how many applications will lose
+the reference. The board shows versions as soon as one exists. Delete was also unscoped
+— it looked the id up with no owner check — and now matches contacts and the calendar.
+Tested at 390px against the live API, table back to empty afterwards.
+
 `resumeVersions` and `deleteResumeVersion` are orphaned client functions. A saved version
 appears nowhere until an application using it reaches `applied > 0`, so saving one by
 mistake makes it unreachable. Either build the list-rename-delete surface or stop

@@ -58,8 +58,64 @@ def list_versions(session: Session, *, user_id: uuid.UUID | None = None) -> list
     )
 
 
-def delete_version(session: Session, version_id: uuid.UUID) -> bool:
-    version = session.get(ResumeVersion, version_id)
+def _owned(
+    session: Session, version_id: uuid.UUID, user_id: uuid.UUID | None
+) -> ResumeVersion | None:
+    """The version, only if it belongs to this operator.
+
+    delete_version used session.get on the id alone, so any operator's version
+    could be deleted by id -- unlike contacts and scheduled items, which were
+    always scoped.
+    """
+    return session.scalar(
+        select(ResumeVersion).where(
+            ResumeVersion.id == version_id,
+            ResumeVersion.user_id == (user_id or _operator_id()),
+        )
+    )
+
+
+def rename_version(
+    session: Session,
+    version_id: uuid.UUID,
+    label: str,
+    *,
+    user_id: uuid.UUID | None = None,
+) -> ResumeVersion | None:
+    """Relabel a version. The text it recorded is never edited: it is what was
+    sent, and a tailor run scores against exactly that."""
+    if not label.strip():
+        raise ValueError("a résumé version needs a label")
+    version = _owned(session, version_id, user_id)
+    if version is None:
+        return None
+    version.label = label.strip()
+    session.flush()
+    return version
+
+
+def usage_counts(session: Session, *, user_id: uuid.UUID | None = None) -> dict[uuid.UUID, int]:
+    """How many applications reference each version, so deleting one can say
+    what it will clear before it does."""
+    from sqlalchemy import func
+
+    from ..core.models import Application
+
+    rows = session.execute(
+        select(Application.resume_version_id, func.count(Application.id))
+        .where(
+            Application.user_id == (user_id or _operator_id()),
+            Application.resume_version_id.isnot(None),
+        )
+        .group_by(Application.resume_version_id)
+    )
+    return {vid: int(n) for vid, n in rows}
+
+
+def delete_version(
+    session: Session, version_id: uuid.UUID, *, user_id: uuid.UUID | None = None
+) -> bool:
+    version = _owned(session, version_id, user_id)
     if version is None:
         return False
     # Applications keep their row; the reference nulls out via ON DELETE SET

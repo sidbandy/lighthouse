@@ -208,6 +208,8 @@ export const api = {
   saveResumeVersion: (version: { label: string; extracted_text?: string; notes?: string }) =>
     send<ResumeVersion>("POST", "/api/resume/versions", version),
   deleteResumeVersion: (id: string) => send<void>("DELETE", `/api/resume/versions/${id}`),
+  renameResumeVersion: (id: string, label: string) =>
+    send<ResumeVersion>("PATCH", `/api/resume/versions/${id}`, { label }),
 
   // --- Network: contacts, cadence, drafts ---
   contacts: () => get<Contact[]>("/api/network/contacts"),

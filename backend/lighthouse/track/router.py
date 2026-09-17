@@ -36,6 +36,7 @@ from .schemas import (
     RequirementOut,
     ResumeVersionIn,
     ResumeVersionOut,
+    ResumeVersionRenameIn,
     ScheduledItemIn,
     ScheduledItemOut,
     ScheduledStatusIn,
@@ -259,9 +260,7 @@ def get_board(session: Session = Depends(get_session)) -> BoardOut:
     return BoardOut(
         applications=[_application_out(state, posting) for state, posting in rows],
         funnel=_funnel_out(funnel.build(states)),
-        resume_versions=[
-            ResumeVersionOut.model_validate(v) for v in resumes.list_versions(session)
-        ],
+        resume_versions=_versions_out(session),
         version_outcomes=[
             VersionOutcomeOut(
                 version_id=o.version_id,
@@ -280,9 +279,33 @@ def get_board(session: Session = Depends(get_session)) -> BoardOut:
 # --------------------------------------------------------------------------
 
 
+def _versions_out(session: Session) -> list[ResumeVersionOut]:
+    counts = resumes.usage_counts(session)
+    return [
+        ResumeVersionOut.model_validate(v).model_copy(
+            update={"application_count": counts.get(v.id, 0)}
+        )
+        for v in resumes.list_versions(session)
+    ]
+
+
 @router.get("/resume/versions", response_model=list[ResumeVersionOut])
 def list_resume_versions(session: Session = Depends(get_session)) -> list[ResumeVersionOut]:
-    return [ResumeVersionOut.model_validate(v) for v in resumes.list_versions(session)]
+    return _versions_out(session)
+
+
+@router.patch("/resume/versions/{version_id}", response_model=ResumeVersionOut)
+def rename_resume_version(
+    version_id: UUID, payload: ResumeVersionRenameIn, session: Session = Depends(get_session)
+) -> ResumeVersionOut:
+    try:
+        version = resumes.rename_version(session, version_id, payload.label)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if version is None:
+        raise HTTPException(status_code=404, detail="Résumé version not found")
+    session.commit()
+    return next(v for v in _versions_out(session) if v.id == version.id)
 
 
 @router.post("/resume/versions", response_model=ResumeVersionOut, status_code=201)

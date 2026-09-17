@@ -572,6 +572,8 @@ export interface ResumeVersion {
   label: string;
   notes: string | null;
   created_at: string;
+  /** Applications recorded as having used it; a delete clears it from these. */
+  application_count: number;
 }
 
 /** What happened to the applications that used one version. Counts only — a

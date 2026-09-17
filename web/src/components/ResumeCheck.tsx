@@ -3,6 +3,8 @@ import { api } from "../api/client";
 import type { AtsReport } from "../api/types";
 import { AtsFindings } from "./AtsFindings";
 import { ParsePreview } from "./ParsePreview";
+import { ResumeVersions } from "./ResumeVersions";
+import { RESUME_VERSIONS_CHANGED } from "../lib/events";
 
 // The resume checker page. The upload is deliberately the whole hero: this is
 // the "will I even get seen?" question, and it should feel like the first thing
@@ -94,6 +96,8 @@ export function ResumeCheck() {
           </div>
         </div>
       )}
+
+      <ResumeVersions />
     </div>
   );
 }
@@ -145,7 +149,10 @@ function SaveVersion({ report, fileName }: { report: AtsReport; fileName: string
               label: label.trim(),
               extracted_text: report.preview?.ats_text ?? "",
             })
-            .then(() => setState("saved"))
+            .then(() => {
+              setState("saved");
+              window.dispatchEvent(new Event(RESUME_VERSIONS_CHANGED));
+            })
             .catch((e) => {
               setError(String((e as Error).message ?? e));
               setState("idle");

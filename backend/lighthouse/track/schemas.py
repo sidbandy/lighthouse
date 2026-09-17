@@ -93,6 +93,15 @@ class ResumeVersionOut(BaseModel):
     label: str
     notes: str | None = None
     created_at: datetime
+    application_count: int = Field(
+        default=0,
+        description="Applications recorded as having used this version. Deleting the "
+        "version clears it from these.",
+    )
+
+
+class ResumeVersionRenameIn(BaseModel):
+    label: str = Field(min_length=1, max_length=200)
 
 
 class VersionOutcomeOut(BaseModel):

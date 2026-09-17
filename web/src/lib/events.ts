@@ -6,6 +6,9 @@
 /** A postings refresh finished; anything showing postings should reload. */
 export const POSTINGS_REFRESHED = "lighthouse:postings-refreshed";
 
+/** A résumé version was saved, renamed or deleted. */
+export const RESUME_VERSIONS_CHANGED = "lighthouse:resume-versions-changed";
+
 export function announcePostingsRefreshed(): void {
   window.dispatchEvent(new Event(POSTINGS_REFRESHED));
 }

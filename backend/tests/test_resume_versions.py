@@ -187,3 +187,53 @@ class TestSetApplicationVersion:
         resumes.set_application_version(session, application, version.id)
         resumes.set_application_version(session, application, None)
         assert application.resume_version_id is None
+
+
+class TestManagingVersions:
+    """A saved version used to appear nowhere until an application using it
+    had been sent, so a mistaken save could be neither found nor removed."""
+
+    def test_a_version_can_be_renamed_without_touching_its_text(self, session, user_id):
+        v = resumes.save_version(session, label="v1", extracted_text="ORIGINAL", user_id=user_id)
+
+        renamed = resumes.rename_version(session, v.id, "  v1 — security  ", user_id=user_id)
+
+        assert renamed.label == "v1 — security"
+        assert renamed.extracted_text == "ORIGINAL"
+
+    def test_a_blank_rename_is_refused(self, session, user_id):
+        v = resumes.save_version(session, label="v1", user_id=user_id)
+
+        with pytest.raises(ValueError, match="needs a label"):
+            resumes.rename_version(session, v.id, "   ", user_id=user_id)
+
+    def test_another_operators_version_cannot_be_touched(self, session, user_id):
+        """delete_version looked the id up without an owner check."""
+        theirs = resumes.save_version(session, label="theirs", user_id=uuid4())
+
+        assert resumes.delete_version(session, theirs.id, user_id=user_id) is False
+        assert resumes.rename_version(session, theirs.id, "mine now", user_id=user_id) is None
+        assert session.get(type(theirs), theirs.id) is not None
+
+    def test_usage_counts_say_what_a_delete_would_clear(self, session, user_id):
+        v = resumes.save_version(session, label="v1", user_id=user_id)
+        unused = resumes.save_version(session, label="v2", user_id=user_id)
+        for _ in range(2):
+            slug = uuid4().hex[:10]
+            company = Company(name=f"F {slug}", canonical_name=f"f {slug}")
+            session.add(company)
+            session.flush()
+            posting = Posting(
+                company_id=company.id, title="Intern", normalized_title="intern",
+                url=f"https://ex.test/{slug}", canonical_url=f"https://ex.test/{slug}",
+            )
+            session.add(posting)
+            session.flush()
+            app, _ = applications.get_or_create(session, posting.id, user_id=user_id)
+            app.resume_version_id = v.id
+        session.flush()
+
+        counts = resumes.usage_counts(session, user_id=user_id)
+
+        assert counts.get(v.id) == 2
+        assert counts.get(unused.id, 0) == 0
