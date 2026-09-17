@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
+import { LoadError } from "./LoadError";
 import type {
   Corpus,
   Coverage,
@@ -147,10 +148,7 @@ export function CorpusPage() {
 
   if (error && !corpus) {
     return (
-      <CenteredNote>
-        <p className="text-bad">Could not reach the API.</p>
-        <p className="text-2xs text-navy-500 mt-1">Is the backend running on :8077?</p>
-      </CenteredNote>
+      <LoadError what="your corpus" message={error} />
     );
   }
 

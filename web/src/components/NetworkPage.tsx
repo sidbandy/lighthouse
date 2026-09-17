@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
+import { LoadError } from "./LoadError";
 import type {
   Contact,
   InteractionKind,
@@ -86,10 +87,7 @@ export function NetworkPage() {
 
   if (error && !contacts)
     return (
-      <CenteredNote>
-        <p className="text-bad">Could not reach the API.</p>
-        <p className="text-2xs text-navy-400 mt-1">Is the backend running on :8077?</p>
-      </CenteredNote>
+      <LoadError what="your network" message={error} />
     );
   if (!contacts || !overview) return <CenteredNote>Loading your network…</CenteredNote>;
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
+import { LoadError } from "./LoadError";
 import type { AttemptOutcome, StudyHome, Suggestion, TopicNeed } from "../api/types";
 
 // Everything to study, in one place, ordered by what your own search says.
@@ -61,10 +62,7 @@ export function StudyPage() {
 
   if (error && !home)
     return (
-      <CenteredNote>
-        <p className="text-bad">Could not reach the API.</p>
-        <p className="text-2xs text-navy-400 mt-1">Is the backend running on :8077?</p>
-      </CenteredNote>
+      <LoadError what="your study plan" message={error} />
     );
   if (!home) return <CenteredNote>Loading your study plan…</CenteredNote>;
 

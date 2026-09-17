@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
+import { LoadError } from "./LoadError";
 import type {
   Application,
   ApplicationEvent,
@@ -111,10 +112,7 @@ export function TrackBoard() {
   if (loading) return <CenteredNote>Loading your board…</CenteredNote>;
   if (error && !board)
     return (
-      <CenteredNote>
-        <p className="text-bad">Could not reach the API.</p>
-        <p className="text-2xs text-navy-400 mt-1">Is the backend running on :8077?</p>
-      </CenteredNote>
+      <LoadError what="your board" message={error} />
     );
   if (!board) return null;
 

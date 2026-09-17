@@ -4,6 +4,7 @@ import { api } from "./api/client";
 import type { LaneBucket } from "./api/types";
 import { BriefingPage } from "./components/BriefingPage";
 import { CorpusPage } from "./components/CorpusPage";
+import { LoadError } from "./components/LoadError";
 import { EMPTY_FILTERS, FilterBar, parseStates, type Filters } from "./components/FilterBar";
 import { Header } from "./components/Header";
 import { LaneColumn } from "./components/LaneColumn";
@@ -127,7 +128,7 @@ function Discover() {
         per_lane: perLane,
       })
       .then(setLanes)
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(String((e as Error).message ?? e)))
       .finally(() => setLoading(false));
   }, [filters, perLane]);
 
@@ -157,14 +158,7 @@ function Discover() {
 
         {loading && <CenteredNote>Scoring postings against your corpus…</CenteredNote>}
 
-        {error && (
-          <CenteredNote>
-            <p className="text-bad">Could not reach the API.</p>
-            <p className="text-2xs text-navy-500 mt-1">
-              Is the backend running on :8077? <code className="text-navy-600">make dev</code>
-            </p>
-          </CenteredNote>
-        )}
+        {error && <LoadError what="postings" message={error} />}
 
         {!loading && !error && total === 0 && (
           <CenteredNote>

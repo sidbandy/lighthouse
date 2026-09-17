@@ -51,11 +51,36 @@ import type {
 const BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8077";
 
 class ApiError extends Error {
+  /** HTTP status, or 0 when the API could not be reached at all. */
   status: number;
   constructor(status: number, message: string) {
     super(message);
+    this.name = "ApiError";
     this.status = status;
   }
+}
+
+// Every request goes through here, so "the API is down" and "the API answered
+// with an error" are told apart in exactly one place. Pages used to hardcode
+// "Is the backend running?" for both, which sent people restarting a server
+// that was up and returning a 500.
+async function request(input: string | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch {
+    throw new ApiError(
+      0,
+      `Could not reach the Lighthouse API at ${BASE}. Start it with \`make dev\`.`,
+    );
+  }
+}
+
+async function failure(res: Response): Promise<ApiError> {
+  const text = await detail(res);
+  if (res.status >= 500) {
+    return new ApiError(res.status, `The API hit an error (${res.status}): ${text}`);
+  }
+  return new ApiError(res.status, text);
 }
 
 async function get<T>(path: string, params?: Record<string, unknown>): Promise<T> {
@@ -68,10 +93,8 @@ async function get<T>(path: string, params?: Record<string, unknown>): Promise<T
       }
     }
   }
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new ApiError(res.status, `${res.status} ${res.statusText} for ${path}`);
-  }
+  const res = await request(url);
+  if (!res.ok) throw await failure(res);
   return res.json() as Promise<T>;
 }
 
@@ -93,18 +116,18 @@ async function detail(res: Response): Promise<string> {
 }
 
 async function postForm<T>(path: string, form: FormData): Promise<T> {
-  const res = await fetch(BASE + path, { method: "POST", body: form });
-  if (!res.ok) throw new ApiError(res.status, await detail(res));
+  const res = await request(BASE + path, { method: "POST", body: form });
+  if (!res.ok) throw await failure(res);
   return res.json() as Promise<T>;
 }
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(BASE + path, {
+  const res = await request(BASE + path, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!res.ok) throw new ApiError(res.status, await detail(res));
+  if (!res.ok) throw await failure(res);
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
 

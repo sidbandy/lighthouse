@@ -890,6 +890,15 @@ redundant requests per normal session.
 
 ## M10.5 Error surfacing
 
+**Done, 17 Sep 2026.** Every request goes through one `request()` in the client, so
+"the API is unreachable" and "the API answered with an error" are told apart in
+one place. Five pages hardcoded "Is the backend running on :8077?" for every
+failure, which sent people restarting a server that was up and returning a 500.
+They now share `LoadError`, which shows the client's own message. Checked in a
+browser both ways: API down reads "Could not reach the Lighthouse API at
+http://localhost:8077. Start it with \`make dev\`.", a 500 reads "The API hit an
+error (500): <detail>". GET failures now use the same `detail()` parsing as writes.
+
 - `App.tsx:120` captures an error string and never renders it
 - Five pages show "is the backend running on :8077," which is wrong for a 500
 - `client.ts` `get()` does not use `detail()`, so GET failures read differently from POST
